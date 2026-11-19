@@ -1,0 +1,108 @@
+{
+    "projects": [
+        {
+            "id": "80000500-0001-4000-8000-000000000000",
+            "title": "laravel reference-lists reader#1 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "154001|03879c9982361c3e70bc8573c35beb06a0453deb",
+                "device_id": "laravel-reference-lists-1"
+            }
+        },
+        {
+            "id": "80000500-0002-4000-8000-000000000000",
+            "title": "laravel reference-lists reader#2 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "154002|a5acc2d0dff1fbfcf225f585e2df496715061da4",
+                "device_id": "laravel-reference-lists-2"
+            }
+        },
+        {
+            "id": "80000500-0003-4000-8000-000000000000",
+            "title": "laravel reference-lists reader#3 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "154003|3f5d78c2803f14bb0b608542fa2248b62f8978f0",
+                "device_id": "laravel-reference-lists-3"
+            }
+        },
+        {
+            "id": "80000500-0004-4000-8000-000000000000",
+            "title": "laravel reference-lists reader#4 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "154004|feae118af181af73819f764d6c3e9df899fcd975",
+                "device_id": "laravel-reference-lists-4"
+            }
+        },
+        {
+            "id": "80000500-0005-4000-8000-000000000000",
+            "title": "laravel reference-lists reader#5 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "154005|3471c81eb7bc4875bd942726c8a56aa92b6ec117",
+                "device_id": "laravel-reference-lists-5"
+            }
+        },
+        {
+            "id": "80000500-0006-4000-8000-000000000000",
+            "title": "laravel reference-lists reader#6 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "user": {
+                "token": "154006|36490a2eaa5ebffbec7dfb1512324bb49a2836f0",
+                "device_id": "laravel-reference-lists-6"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "80000501-0001-4000-8000-000000000000",
+            "key": "laravel-reference-lists-1-read",
+            "type": "read",
+            "project": "80000500-0001-4000-8000-000000000000"
+        },
+        {
+            "id": "80000501-0002-4000-8000-000000000000",
+            "key": "laravel-reference-lists-2-read",
+            "type": "read",
+            "project": "80000500-0002-4000-8000-000000000000"
+        },
+        {
+            "id": "80000501-0003-4000-8000-000000000000",
+            "key": "laravel-reference-lists-3-read",
+            "type": "read",
+            "project": "80000500-0003-4000-8000-000000000000"
+        },
+        {
+            "id": "80000501-0004-4000-8000-000000000000",
+            "key": "laravel-reference-lists-4-read",
+            "type": "read",
+            "project": "80000500-0004-4000-8000-000000000000"
+        },
+        {
+            "id": "80000501-0005-4000-8000-000000000000",
+            "key": "laravel-reference-lists-5-read",
+            "type": "read",
+            "project": "80000500-0005-4000-8000-000000000000"
+        },
+        {
+            "id": "80000501-0006-4000-8000-000000000000",
+            "key": "laravel-reference-lists-6-read",
+            "type": "read",
+            "project": "80000500-0006-4000-8000-000000000000"
+        }
+    ]
+}

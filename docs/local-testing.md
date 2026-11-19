@@ -119,5 +119,27 @@ The suite passes on all three. To run it against one, in a copy of this package:
 ```bash
 composer config audit.block-insecure false   # Laravel 10 and 11 only: Composer blocks their advisories
 composer require --dev -W "laravel/framework:10.*" "orchestra/testbench:^8.22"
-vendor/bin/phpunit
+vendor/bin/phpunit --testsuite no-clone
 ```
+
+## 9. Contract tests
+
+`phpunit.xml` lists two suites. `no-clone` is everything but `tests/Contract` and needs nothing but this repository; CI runs it alone. `clone` is `tests/Contract`, which runs against a real Langsys API on an **SDK test clone**: a local langsys instance running the product's code, with a langsys-ai of its own, seeded before the run (langsys `docs/sdk-test-clone.md`). It fails without one, so `vendor/bin/phpunit` with no clone fails too. The Client under test is the one the provider builds from Laravel's config, over real HTTP, and every request reaches the clone through `tests/contract-fixture/forwarder.mjs`, vendored byte for byte from langsys-js-typescript and cited by git tree in `CONFORMANCE.md`. Never edit it; re-vendor it with `git -C ../langsys-js-typescript archive <tag> contract-fixture | tar -x -C tests` after removing the old files.
+
+- **The world.** `tests/contract-seeds/<slug>.php` declares each test file's worlds, and `<slug>.json` beside it is what the clone seeds, rendered from it. `tests/CloneSeedFilesTest.php` fails when the two differ or an id leaves this package's ranges on the clone (ids `8000xxxx-…`, raw keys `laravel-…`, user token ids 150000 to 159999, addresses in 10.80.0.0/16), and `LANGSYS_WRITE_SEEDS=1 vendor/bin/phpunit tests/CloneSeedFilesTest.php` writes the JSON again. The clone's `SDK_TEST_SEED_PATHS` names this folder, and one file its seeder refuses stops the reseed for every SDK sharing the clone, so a changed file goes to the clone's owner for a dry run before the next reseed.
+- **One run per reseed.** What a test writes stays until the next reseed. Each case takes a world instance of its own, and a module's `runs` sets how many runs one reseed serves; `LANGSYS_CONTRACT_RUN` (from 0) picks the run, so a mutant runs on instances no earlier run wrote to. Before a case acts it reads its world back through the API, and fails as `seed not landed` if anything differs, a run's leftovers included.
+- **What a test asserts.** What the API holds afterwards: the phrases the project's catalog holds, the translations each holds as its own (a translation-memory match is not its own), and what the page or the response showed. Never what the SDK sent.
+
+A reseed rebuilds the clone for every SDK sharing it, so take the clone's run slot from its owner first, then:
+
+```bash
+php ~/Documents/dev/langsys5/tests/Sdk/reseed.php
+(cd ~/Documents/dev/langsys-ai-5 && php artisan migrate:fresh --seed --force)
+
+LANGSYS_CONTRACT_TARGET=https://api.langsys5.test \
+LANGSYS_CONTRACT_CLONE_ROOT=~/Documents/dev/langsys5 \
+NODE_EXTRA_CA_CERTS=~/.config/valet/CA/LaravelValetCASelfSigned.pem \
+vendor/bin/phpunit --testsuite clone
+```
+
+The forwarder needs Node 18 or later. `LANGSYS_CONTRACT_LOG` names a file it logs to.

@@ -1,0 +1,642 @@
+{
+    "projects": [
+        {
+            "id": "80000400-0001-4000-8000-000000000000",
+            "title": "laravel move moved-group#1 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Read our {m0o}terms{m0c}",
+                    "translations": {
+                        "es-es": "Lee nuestros {m0o}términos{m0c}"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Welcome",
+                    "translations": {
+                        "es-es": "Bienvenido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153001|f58f6783fc9a70a666889e4356e828d1603730b7",
+                "device_id": "laravel-move-1"
+            }
+        },
+        {
+            "id": "80000400-0002-4000-8000-000000000000",
+            "title": "laravel move moved-group#2 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Read our {m0o}terms{m0c}",
+                    "translations": {
+                        "es-es": "Lee nuestros {m0o}términos{m0c}"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Welcome",
+                    "translations": {
+                        "es-es": "Bienvenido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153002|9b65921d6787baa03fd36f876db18801efda32a1",
+                "device_id": "laravel-move-2"
+            }
+        },
+        {
+            "id": "80000400-0003-4000-8000-000000000000",
+            "title": "laravel move moved-group#3 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Read our {m0o}terms{m0c}",
+                    "translations": {
+                        "es-es": "Lee nuestros {m0o}términos{m0c}"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Welcome",
+                    "translations": {
+                        "es-es": "Bienvenido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153003|9e0cca7b9fb4d9889b4e33137d3cac17aa654882",
+                "device_id": "laravel-move-3"
+            }
+        },
+        {
+            "id": "80000400-0004-4000-8000-000000000000",
+            "title": "laravel move moved-group#4 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Read our {m0o}terms{m0c}",
+                    "translations": {
+                        "es-es": "Lee nuestros {m0o}términos{m0c}"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Welcome",
+                    "translations": {
+                        "es-es": "Bienvenido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153004|d4df6750355076b5f6ccf14d19c6f8fb1f63ae6e",
+                "device_id": "laravel-move-4"
+            }
+        },
+        {
+            "id": "80000400-0005-4000-8000-000000000000",
+            "title": "laravel move moved-group#5 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Read our {m0o}terms{m0c}",
+                    "translations": {
+                        "es-es": "Lee nuestros {m0o}términos{m0c}"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Welcome",
+                    "translations": {
+                        "es-es": "Bienvenido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153005|2c98672345fa61723548e32b2e2c84477fe349f5",
+                "device_id": "laravel-move-5"
+            }
+        },
+        {
+            "id": "80000400-0006-4000-8000-000000000000",
+            "title": "laravel move moved-group#6 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "header",
+                    "phrase": "Buy now",
+                    "translations": {
+                        "es-es": "Comprá ya"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Read our {m0o}terms{m0c}",
+                    "translations": {
+                        "es-es": "Lee nuestros {m0o}términos{m0c}"
+                    }
+                },
+                {
+                    "category": "header",
+                    "phrase": "Welcome",
+                    "translations": {
+                        "es-es": "Bienvenido"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153006|28882ecb498ab9c83acd17d5c828315021aaaddd",
+                "device_id": "laravel-move-6"
+            }
+        },
+        {
+            "id": "80000400-0007-4000-8000-000000000000",
+            "title": "laravel move renamed-messages#1 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The name field is required.",
+                    "translations": {
+                        "es-es": "El nombre es obligatorio."
+                    }
+                },
+                {
+                    "category": "Errors",
+                    "phrase": "The code field is required.",
+                    "translations": {
+                        "es-es": "El código es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "153007|fd5459d5b8c1ad8685ffa4fe5a83f0112dbb5696",
+                "device_id": "laravel-move-7"
+            }
+        },
+        {
+            "id": "80000400-0008-4000-8000-000000000000",
+            "title": "laravel move renamed-messages#2 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The name field is required.",
+                    "translations": {
+                        "es-es": "El nombre es obligatorio."
+                    }
+                },
+                {
+                    "category": "Errors",
+                    "phrase": "The code field is required.",
+                    "translations": {
+                        "es-es": "El código es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "153008|4eaa8737ae91532bb61286aa549c6f6645e45f2a",
+                "device_id": "laravel-move-8"
+            }
+        },
+        {
+            "id": "80000400-0009-4000-8000-000000000000",
+            "title": "laravel move renamed-messages#3 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The name field is required.",
+                    "translations": {
+                        "es-es": "El nombre es obligatorio."
+                    }
+                },
+                {
+                    "category": "Errors",
+                    "phrase": "The code field is required.",
+                    "translations": {
+                        "es-es": "El código es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "153009|70808a416df0caba61eb1e476e07f625e396ef35",
+                "device_id": "laravel-move-9"
+            }
+        },
+        {
+            "id": "80000400-000a-4000-8000-000000000000",
+            "title": "laravel move renamed-messages#4 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The name field is required.",
+                    "translations": {
+                        "es-es": "El nombre es obligatorio."
+                    }
+                },
+                {
+                    "category": "Errors",
+                    "phrase": "The code field is required.",
+                    "translations": {
+                        "es-es": "El código es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "153010|8892ff8090d3c17440f67b14a59d5bdfed6825c0",
+                "device_id": "laravel-move-10"
+            }
+        },
+        {
+            "id": "80000400-000b-4000-8000-000000000000",
+            "title": "laravel move renamed-messages#5 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The name field is required.",
+                    "translations": {
+                        "es-es": "El nombre es obligatorio."
+                    }
+                },
+                {
+                    "category": "Errors",
+                    "phrase": "The code field is required.",
+                    "translations": {
+                        "es-es": "El código es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "153011|edb1f25c8d69690a6a93ab54dbf08eed0a829641",
+                "device_id": "laravel-move-11"
+            }
+        },
+        {
+            "id": "80000400-000c-4000-8000-000000000000",
+            "title": "laravel move renamed-messages#6 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The name field is required.",
+                    "translations": {
+                        "es-es": "El nombre es obligatorio."
+                    }
+                },
+                {
+                    "category": "Errors",
+                    "phrase": "The code field is required.",
+                    "translations": {
+                        "es-es": "El código es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "153012|6de36cbad6caa7193e7f6c64954ff882ad7060a6",
+                "device_id": "laravel-move-12"
+            }
+        },
+        {
+            "id": "80000400-000d-4000-8000-000000000000",
+            "title": "laravel move moved-page#1 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Add to cart",
+                    "translations": {
+                        "es-es": "Agregar al carrito"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "No movida"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153013|661ecc54de68bcf1487d1a4efb2289181cf7d45e",
+                "device_id": "laravel-move-13"
+            }
+        },
+        {
+            "id": "80000400-000e-4000-8000-000000000000",
+            "title": "laravel move moved-page#2 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Add to cart",
+                    "translations": {
+                        "es-es": "Agregar al carrito"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "No movida"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153014|f80b243e2008278148430a63eb394b49eca40466",
+                "device_id": "laravel-move-14"
+            }
+        },
+        {
+            "id": "80000400-000f-4000-8000-000000000000",
+            "title": "laravel move moved-page#3 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Add to cart",
+                    "translations": {
+                        "es-es": "Agregar al carrito"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "No movida"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153015|87711c41aaf01d7b6a4e5d0c08cae80f0a6bb5c5",
+                "device_id": "laravel-move-15"
+            }
+        },
+        {
+            "id": "80000400-0010-4000-8000-000000000000",
+            "title": "laravel move moved-page#4 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Add to cart",
+                    "translations": {
+                        "es-es": "Agregar al carrito"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "No movida"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153016|f11faca98ccb8c0737cee6ad8ab7684951aec654",
+                "device_id": "laravel-move-16"
+            }
+        },
+        {
+            "id": "80000400-0011-4000-8000-000000000000",
+            "title": "laravel move moved-page#5 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Add to cart",
+                    "translations": {
+                        "es-es": "Agregar al carrito"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "No movida"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153017|2b46ae37b1ee0d1f4c4080972ebede15fb1c1c6e",
+                "device_id": "laravel-move-17"
+            }
+        },
+        {
+            "id": "80000400-0012-4000-8000-000000000000",
+            "title": "laravel move moved-page#6 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Header",
+                    "phrase": "Add to cart",
+                    "translations": {
+                        "es-es": "Agregar al carrito"
+                    }
+                },
+                {
+                    "category": "Header",
+                    "phrase": "Not moved",
+                    "translations": {
+                        "es-es": "No movida"
+                    }
+                }
+            ],
+            "user": {
+                "token": "153018|aa317694726bde240e96ddf23f3dfa789a3bdcfc",
+                "device_id": "laravel-move-18"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "80000401-0001-4000-8000-000000000000",
+            "key": "laravel-move-1-write",
+            "type": "write",
+            "project": "80000400-0001-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0002-4000-8000-000000000000",
+            "key": "laravel-move-2-write",
+            "type": "write",
+            "project": "80000400-0002-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0003-4000-8000-000000000000",
+            "key": "laravel-move-3-write",
+            "type": "write",
+            "project": "80000400-0003-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0004-4000-8000-000000000000",
+            "key": "laravel-move-4-write",
+            "type": "write",
+            "project": "80000400-0004-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0005-4000-8000-000000000000",
+            "key": "laravel-move-5-write",
+            "type": "write",
+            "project": "80000400-0005-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0006-4000-8000-000000000000",
+            "key": "laravel-move-6-write",
+            "type": "write",
+            "project": "80000400-0006-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0007-4000-8000-000000000000",
+            "key": "laravel-move-7-write",
+            "type": "write",
+            "project": "80000400-0007-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0008-4000-8000-000000000000",
+            "key": "laravel-move-8-write",
+            "type": "write",
+            "project": "80000400-0008-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0009-4000-8000-000000000000",
+            "key": "laravel-move-9-write",
+            "type": "write",
+            "project": "80000400-0009-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-000a-4000-8000-000000000000",
+            "key": "laravel-move-10-write",
+            "type": "write",
+            "project": "80000400-000a-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-000b-4000-8000-000000000000",
+            "key": "laravel-move-11-write",
+            "type": "write",
+            "project": "80000400-000b-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-000c-4000-8000-000000000000",
+            "key": "laravel-move-12-write",
+            "type": "write",
+            "project": "80000400-000c-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-000d-4000-8000-000000000000",
+            "key": "laravel-move-13-write",
+            "type": "write",
+            "project": "80000400-000d-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-000e-4000-8000-000000000000",
+            "key": "laravel-move-14-write",
+            "type": "write",
+            "project": "80000400-000e-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-000f-4000-8000-000000000000",
+            "key": "laravel-move-15-write",
+            "type": "write",
+            "project": "80000400-000f-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0010-4000-8000-000000000000",
+            "key": "laravel-move-16-write",
+            "type": "write",
+            "project": "80000400-0010-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0011-4000-8000-000000000000",
+            "key": "laravel-move-17-write",
+            "type": "write",
+            "project": "80000400-0011-4000-8000-000000000000"
+        },
+        {
+            "id": "80000401-0012-4000-8000-000000000000",
+            "key": "laravel-move-18-write",
+            "type": "write",
+            "project": "80000400-0012-4000-8000-000000000000"
+        }
+    ]
+}

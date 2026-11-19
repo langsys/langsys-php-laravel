@@ -7,10 +7,13 @@ use Illuminate\Http\Request;
 /**
  * FRM-5 against the contract fixture: a JSON validation failure carries each entry's `message` in
  * the language negotiated against the locales the server says the project serves, with the
- * template and params beside it, and names that language in `Content-Language`.
+ * template and params beside it, and names that language in `Content-Language`. Each case's
+ * project serves Spanish and translates the message under the messages category.
  */
 class NegotiatedMessageContractTest extends ContractTestCase
 {
+    protected static string $seed = 'negotiated-message';
+
     private const TEMPLATE = 'The card number field is required.';
 
     protected function defineRoutes($router): void
@@ -22,10 +25,7 @@ class NegotiatedMessageContractTest extends ContractTestCase
     {
         parent::setUp();
 
-        $this->seedProject(['wk' => ['type' => 'write']], [
-            'phrases' => [['category' => 'Errors', 'phrase' => self::TEMPLATE, 'translations' => ['es-es' => 'El número de tarjeta es obligatorio.']]],
-        ]);
-        $this->useKey('wk');
+        $this->useWorld($this->world('errors'));
     }
 
     public function testTheMessageIsInTheLanguageTheServerServes(): void

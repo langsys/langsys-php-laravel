@@ -96,7 +96,13 @@ The lookup order is the catalog, then your lang file for the locale being render
 
 #### Interpolation & pluralization
 
-Laravel's `:name` becomes Langsys's `{name}`, and a `|` plural over `:count` becomes one ICU plural, so the phrase is the one every Langsys SDK renders. Replacements travel as params and fill the translated sentence, so one catalog entry serves every value.
+Write a phrase as the sentence reads, each value a placeholder, a count included: `__('You have :count new messages', ['count' => $count])` registers `You have {count} new messages`, and Langsys makes the plural forms every language needs, English's included. A sentence that says something different at zero is a phrase of its own, chosen in your code:
+
+```php
+$count === 0 ? __('Your inbox is empty.') : __('You have :count new messages', ['count' => $count]);
+```
+
+Laravel's `:name` becomes Langsys's `{name}`, so the phrase is the one every Langsys SDK renders, and a `|` plural already in your lang files is converted for you when it registers. Replacements travel as params and fill the translated sentence, so one catalog entry serves every value.
 
 **Replacements carry values, never translatable text.** `__('The :thing was deleted', ['thing' => 'invoice'])` never puts "invoice" in front of a translator. Write each variant as its own sentence, or — when the value comes from a finite set, such as a status — declare the set:
 

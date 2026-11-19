@@ -83,6 +83,9 @@ class ServiceProviderTest extends TestCase
         $this->assertSame(['UI' => ['Save' => 'Salvar']], $other->get('translations_another-project_es-es'));
     }
 
+    /** cURL's error names the address it failed to reach: `127.0.0.1 port 9` in older libcurl builds, `127.0.0.1:9` in newer ones. */
+    private const NAMES_THE_UNREACHABLE_API = '/127\.0\.0\.1(:| port )9\b/';
+
     /**
      * WIRE-5 through Laravel's config: `langsys.api_url` is where the SDK
      * connects, observed as the address a real connection attempt names.
@@ -92,7 +95,7 @@ class ServiceProviderTest extends TestCase
         config()->set('langsys.api_url', self::UNREACHABLE_API);
         $this->app->forgetInstance(Client::class);
 
-        $this->expectExceptionMessageMatches('/127\.0\.0\.1 port 9\b/');
+        $this->expectExceptionMessageMatches(self::NAMES_THE_UNREACHABLE_API);
 
         $this->app->make(Client::class)->getTranslations('es-es');
     }
@@ -110,7 +113,7 @@ class ServiceProviderTest extends TestCase
 
         config()->set('langsys.api_url', 'http://127.0.0.1:10');
 
-        $this->expectExceptionMessageMatches('/127\.0\.0\.1 port 9\b/');
+        $this->expectExceptionMessageMatches(self::NAMES_THE_UNREACHABLE_API);
 
         $client->getTranslations('es-es');
     }

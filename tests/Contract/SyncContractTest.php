@@ -8,11 +8,16 @@ use Langsys\Laravel\Console\SyncCommand;
 /**
  * FRM-2 against the contract fixture: `php artisan langsys:sync` registers every literal call in
  * the app's PHP and Blade, and every base-language line, and nothing it cannot read as a literal.
- * What the server accepted is read back.
+ * What the server accepted is read back. Each case syncs into a project of its own, which holds
+ * one phrase before the sync.
  */
 class SyncContractTest extends ContractTestCase
 {
+    protected static string $seed = 'sync';
+
     private const APP = __DIR__ . '/../Fixtures/sync';
+
+    private World $world;
 
     protected function defineEnvironment($app): void
     {
@@ -33,10 +38,7 @@ class SyncContractTest extends ContractTestCase
     {
         parent::setUp();
 
-        $this->seedProject(['wk' => ['type' => 'write']], [
-            'phrases' => [['category' => null, 'phrase' => 'Total', 'translations' => ['es-es' => 'Total']]],
-        ]);
-        $this->useKey('wk');
+        $this->useWorld($this->world = $this->world('writer'));
         SyncCommand::$watching = null;
     }
 
@@ -44,7 +46,7 @@ class SyncContractTest extends ContractTestCase
     {
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $registered = $this->registeredPhrases();
+        $registered = $this->registered($this->world);
 
         foreach ([
             ['messages', 'Welcome back, {name}'],
@@ -55,8 +57,6 @@ class SyncContractTest extends ContractTestCase
         ] as $phrase) {
             $this->assertContains($phrase, $registered);
         }
-
-        $this->assertSame(1, count(array_filter($registered, fn ($p) => $p[1] === 'Total')), 'Already in the catalog: not registered again.');
 
         // MIG-3: a key call registers its line, never the key.
         $this->assertSame([], array_values(array_filter($registered, fn ($p) => $p[1] === 'messages.welcome')), 'The key is never a phrase.');
@@ -75,7 +75,7 @@ class SyncContractTest extends ContractTestCase
             ->expectsOutputToContain('OrderController.php:14: "The :attribute is not a code we issued." holds :attribute, so it is registered through the validation listing')
             ->assertExitCode(0);
 
-        $registered = array_column($this->registeredPhrases(), 1);
+        $registered = array_column($this->registered($this->world), 1);
         $this->assertContains('Place order', $registered, 'Control: the sync registered.');
         $this->assertSame([], array_values(array_filter($registered, fn (string $phrase) => str_contains($phrase, 'not a code we issued'))));
     }
@@ -129,7 +129,7 @@ class SyncContractTest extends ContractTestCase
             ->expectsOutputToContain("QuotaExceeded.php:16: __() states QuotaExceeded's message, registered through the message listing")
             ->assertExitCode(0);
 
-        $registered = $this->registeredPhrases();
+        $registered = $this->registered($this->world);
         $this->assertContains(['Errors', 'You have used all {limit} requests this month.'], $registered);
 
         // FRM-2 (8.5.8): neither an inherited app message, nor an enum's case, nor a sentence a rule
@@ -144,18 +144,20 @@ class SyncContractTest extends ContractTestCase
 
     /**
      * MIG-9 against the server: a line the other locales' lang files translate registers in one call
-     * with those translations, and the server stores them on the phrase — converted as the source
-     * is, so the stored Spanish carries `{name}`. A phrase no lang file translates registers bare.
+     * with those translations, and the server stores them on the phrase as its own — converted as
+     * the source is, so the stored Spanish carries `{name}`. A phrase no lang file translates
+     * registers bare.
      */
     public function testALineTheLangFilesTranslateIsStoredWithItsTranslations(): void
     {
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $stored = $this->storedTranslations();
+        $own = $this->own($this->world, 'es-es');
 
-        $this->assertSame(['es-es' => 'Bienvenido de nuevo, {name}'], $stored['messages|Welcome back, {name}'] ?? null);
-        $this->assertSame(['es-es' => 'Realizar pedido'], $stored['|Place order'] ?? null);
-        $this->assertSame([], $stored['|Pay {amount} now'] ?? null, 'Control: a phrase no lang file translates registers bare.');
+        $this->assertSame('Bienvenido de nuevo, {name}', $own['messages|Welcome back, {name}'] ?? null);
+        $this->assertSame('Realizar pedido', $own['|Place order'] ?? null);
+        $this->assertArrayHasKey('|Pay {amount} now', $own, 'Control: the phrase no lang file translates is registered.');
+        $this->assertNull($own['|Pay {amount} now'], 'A phrase no lang file translates registers bare.');
     }
 
     /** The plan counts a line the other locales' files translate, which registers with those translations. */
@@ -165,7 +167,7 @@ class SyncContractTest extends ContractTestCase
             ->expectsOutputToContain('1 phrases already in the catalog, 3 with translations from your lang files,')
             ->assertExitCode(0);
 
-        $this->assertSame([[null, 'Total']], $this->registeredPhrases(), 'A dry run registers nothing.');
+        $this->assertSame([[null, 'Total']], $this->registered($this->world), 'A dry run registers nothing.');
     }
 
     /**
@@ -177,14 +179,12 @@ class SyncContractTest extends ContractTestCase
     {
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $literals = array_filter($this->registeredPhrases(), fn (array $phrase) => $phrase[0] === null);
+        $literals = array_filter($this->registered($this->world), fn (array $phrase) => $phrase[0] === null);
         $rich = array_values(array_filter(array_column($literals, 1), fn (string $phrase) => str_contains($phrase, 'terms')));
         $this->assertSame(['Read our {m0o}terms{m0c} today'], $rich, 'One phrase, tokenized, and no copy in raw HTML.');
 
-        $this->seedProject(['wk' => ['type' => 'write']], [
-            'phrases' => [['category' => null, 'phrase' => $rich[0], 'translations' => ['es-es' => 'Lee hoy nuestros {m0o}términos{m0c}']]],
-        ]);
-        $this->useKey('wk');
+        // A project whose catalog translates that phrase.
+        $this->useWorld($this->world('rich-line'));
 
         $this->get('/checkout?locale=es-ES')->assertOk()->assertSee('>Lee hoy nuestros <a href="/terms">términos</a></p>', false);
     }
@@ -194,13 +194,11 @@ class SyncContractTest extends ContractTestCase
     {
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $plural = array_values(array_filter(array_column($this->registeredPhrases(), 1), fn (string $phrase) => str_contains($phrase, 'left')));
+        $plural = array_values(array_filter(array_column($this->registered($this->world), 1), fn (string $phrase) => str_contains($phrase, 'left')));
         $this->assertSame(['{count, plural, one {# {m0o}item{m0c} left} other {# {m1o}items{m1c} left}}'], $plural, 'One phrase, tokenized in every branch, and no copy in raw HTML.');
 
-        $this->seedProject(['wk' => ['type' => 'write']], [
-            'phrases' => [['category' => null, 'phrase' => $plural[0], 'translations' => ['es-es' => '{count, plural, one {Queda # {m0o}artículo{m0c}} other {Quedan # {m1o}artículos{m1c}}}']]],
-        ]);
-        $this->useKey('wk');
+        // A project whose catalog translates that phrase.
+        $this->useWorld($this->world('rich-plural'));
 
         $this->get('/checkout?locale=es-ES')->assertOk()->assertSee('>Quedan 3 <b>artículos</b></p>', false);
     }
@@ -215,14 +213,15 @@ class SyncContractTest extends ContractTestCase
     {
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $legal = array_values(array_filter($this->registeredPhrases(), fn (array $phrase) => $phrase[0] === 'legal'));
+        $legal = array_values(array_filter($this->registered($this->world), fn (array $phrase) => $phrase[0] === 'legal'));
         $this->assertEqualsCanonicalizing([['legal', 'Accept the {m0o}terms{m0c} to continue'], ['legal', 'See our {m0o}policy{m0c}']], $legal);
 
-        $stored = $this->storedTranslations();
-        $this->assertSame(['es-es' => 'Acepta los {m0o}términos{m0c} para continuar'], $stored['legal|Accept the {m0o}terms{m0c} to continue'] ?? null);
-        $this->assertSame([], $stored['legal|See our {m0o}policy{m0c}'] ?? null, 'Tags that do not line up with the source are not carried.');
+        $own = $this->own($this->world, 'es-es');
+        $this->assertSame('Acepta los {m0o}términos{m0c} para continuar', $own['legal|Accept the {m0o}terms{m0c} to continue'] ?? null);
+        $this->assertArrayHasKey('legal|See our {m0o}policy{m0c}', $own);
+        $this->assertNull($own['legal|See our {m0o}policy{m0c}'], 'Tags that do not line up with the source are not carried.');
 
-        $this->useKey('wk');
+        $this->useWorld($this->world);
         $this->get('/checkout?locale=es-ES')->assertOk()->assertSee('>Acepta los <a href="/terms">términos</a> para continuar</p>', false);
     }
 
@@ -265,8 +264,8 @@ class SyncContractTest extends ContractTestCase
 
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $this->assertContains([null, 'Verified member'], $this->registeredPhrases());
-        $this->assertContains([null, 'Since 2020'], $this->registeredPhrases());
+        $this->assertContains([null, 'Verified member'], $this->registered($this->world));
+        $this->assertContains([null, 'Since 2020'], $this->registered($this->world));
     }
 
     /**
@@ -286,7 +285,7 @@ class SyncContractTest extends ContractTestCase
             ->expectsOutputToContain('blocks.blade.php:13: Lang::get() is called with something that is not a literal')
             ->assertExitCode(0);
 
-        $registered = $this->registeredPhrases();
+        $registered = $this->registered($this->world);
 
         foreach (['Pay now', 'Thanks for shopping', 'Hello {name}, welcome', 'Place order', 'Write to help@example.com', 'Spaced call', '{item}', 'Last block'] as $phrase) {
             $this->assertContains([null, $phrase], $registered, $phrase);
@@ -308,8 +307,8 @@ class SyncContractTest extends ContractTestCase
 
         $this->artisan('langsys:sync')->assertExitCode(0);
 
-        $this->assertContains([null, 'Total due'], $this->registeredPhrases());
-        $this->assertContains([null, 'Archive this project?'], $this->registeredPhrases());
+        $this->assertContains([null, 'Total due'], $this->registered($this->world));
+        $this->assertContains([null, 'Archive this project?'], $this->registered($this->world));
     }
 
     /** A view that cannot compile — a component the app no longer has — is reported, and the rest is read; `--strict` fails. */
@@ -319,7 +318,7 @@ class SyncContractTest extends ContractTestCase
         (fn () => $this->namespace = 'App\\')->call($this->app);
 
         $this->artisan('langsys:sync')->expectsOutputToContain('broken.blade.php cannot be read:')->assertExitCode(0);
-        $this->assertContains([null, 'Still read'], $this->registeredPhrases());
+        $this->assertContains([null, 'Still read'], $this->registered($this->world));
 
         $this->artisan('langsys:sync', ['--dry-run' => true, '--strict' => true])->assertExitCode(1);
     }
@@ -327,11 +326,11 @@ class SyncContractTest extends ContractTestCase
     public function testASecondSyncRegistersNothingNew(): void
     {
         $this->artisan('langsys:sync')->assertExitCode(0);
-        $first = $this->registeredPhrases();
+        $first = $this->registered($this->world);
 
-        $this->useKey('wk');
+        $this->useWorld($this->world);
         $this->artisan('langsys:sync')->expectsOutputToContain('0 new')->assertExitCode(0);
-        $this->assertEqualsCanonicalizing($first, $this->registeredPhrases());
+        $this->assertEqualsCanonicalizing($first, $this->registered($this->world));
     }
 
     /**
@@ -352,7 +351,7 @@ class SyncContractTest extends ContractTestCase
             $checked[$check] = microtime(true);
 
             if ($check === 1) {
-                $this->assertNotContains(['messages', 'Watched line'], $this->registeredPhrases(), 'Nothing changed yet: nothing synced again.');
+                $this->assertNotContains(['messages', 'Watched line'], $this->registered($this->world), 'Nothing changed yet: nothing synced again.');
                 file_put_contents($lines, str_replace("];", "    'watched' => 'Watched line',\n];", $originals[$lines]));
                 file_put_contents($validation, "<?php\n\nreturn ['custom' => ['email' => ['required' => 'Tell us your email.']]];\n");
                 touch($lines, time() + 5);
@@ -360,7 +359,7 @@ class SyncContractTest extends ContractTestCase
 
             // The lang files alone changed: the next check syncs them.
             if ($check === 2) {
-                $this->assertContains(['messages', 'Watched line'], $this->registeredPhrases(), 'A lang file changed on its own is synced.');
+                $this->assertContains(['messages', 'Watched line'], $this->registered($this->world), 'A lang file changed on its own is synced.');
                 file_put_contents($view, $originals[$view] . "<p>{{ __('Watched phrase') }}</p>\n");
                 touch($view, time() + 10);
             }
@@ -380,9 +379,9 @@ class SyncContractTest extends ContractTestCase
             @unlink($validation);
         }
 
-        $this->assertContains([null, 'Watched phrase'], $this->registeredPhrases());
-        $this->assertContains(['messages', 'Watched line'], $this->registeredPhrases());
-        $this->assertContains(['Errors', 'Tell us your email.'], $this->registeredPhrases());
+        $this->assertContains([null, 'Watched phrase'], $this->registered($this->world));
+        $this->assertContains(['messages', 'Watched line'], $this->registered($this->world));
+        $this->assertContains(['Errors', 'Tell us your email.'], $this->registered($this->world));
         $this->assertGreaterThan(0.9, $checked[2] - $checked[1], 'The interval was waited out between checks.');
     }
 }

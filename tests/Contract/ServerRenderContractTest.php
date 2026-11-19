@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Blade;
  */
 class ServerRenderContractTest extends ContractTestCase
 {
+    protected static string $seed = 'server-render';
+
+    /** The case's world, for a route that changes its setup while it renders. */
+    private ?World $world = null;
+
     private const PAGE = '<html><body><h1>{{ __(\'Pricing\') }}</h1><p>{{ __(\'Talk to sales\') }}</p></body></html>';
 
     private const PLAIN_PAGE = '<html><body><h1>Pricing</h1><p>Talk to sales</p></body></html>';
@@ -35,17 +40,12 @@ class ServerRenderContractTest extends ContractTestCase
         // TOK-1 on the page walk: a value Blade prints inside an element its author excluded, in a phrase host.
         $router->middleware(['web', 'langsys.locale', 'langsys.translate-page', 'langsys.flush'])->get('/walk/excluded', fn () => Blade::render('<html><body><p data-langsys-phrase>Welcome to <b translate="no">{{ $brand }}</b> today</p></body></html>', ['brand' => request('brand')]));
 
-        // Renders, then changes the world so the double would now accept this key's write.
+        // Renders, then moves the case to the address its key may write from.
         $router->middleware(['web', 'langsys.locale', 'langsys.translate-page', 'langsys.flush'])->get('/walk/drift', function () {
-            $this->seedProject(['ipk' => ['type' => 'ip_write', 'ip_allowlist' => ['127.0.0.1']]], $this->_catalog());
+            $this->update($this->world, ['caller' => $this->world->moved]);
 
             return self::PLAIN_PAGE;
         });
-    }
-
-    private function _catalog(): array
-    {
-        return ['phrases' => [['category' => null, 'phrase' => 'Pricing', 'translations' => ['es-es' => 'Precios']]]];
     }
 
     /**
@@ -55,24 +55,22 @@ class ServerRenderContractTest extends ContractTestCase
      */
     public function testABladePageServesTheCatalogAndRegistersNothing(): void
     {
-        $this->seedProject(['wk' => ['type' => 'write']], $this->_catalog());
-        $this->useKey('wk');
+        $this->useWorld($world = $this->world('catalog'));
 
         $this->get('/pricing?locale=es-ES')->assertOk()
             ->assertSee('<html data-ls-resolved="es-es"><body><h1>Precios</h1><p>Talk to sales</p></body></html>', false);
 
-        $this->assertSame([[null, 'Pricing']], $this->registeredPhrases(), 'Only the seeded phrase: nothing registered at runtime.');
+        $this->assertSame([[null, 'Pricing']], $this->registered($world), 'Only the seeded phrase: nothing registered at runtime.');
     }
 
     /** SRV-1 and SRV-3 on the page walk: the translation is served, and the miss is on the server after the response. */
     public function testThePageWalkServesTheCatalogAndRegistersTheMissAfterTheResponse(): void
     {
-        $this->seedProject(['wk' => ['type' => 'write']], $this->_catalog());
-        $this->useKey('wk');
+        $this->useWorld($world = $this->world('catalog'));
 
         $this->get('/walk?locale=es-ES')->assertOk()->assertSee('Precios', false);
 
-        $this->assertContains([null, 'Talk to sales'], $this->registeredPhrases());
+        $this->assertContains([null, 'Talk to sales'], $this->registered($world));
     }
 
     /**
@@ -81,16 +79,13 @@ class ServerRenderContractTest extends ContractTestCase
      */
     public function testTwoUsersPagesRegisterOnePhraseWithThePlaceholder(): void
     {
-        $this->seedProject(['wk' => ['type' => 'write']], $this->_catalog());
-        $this->useKey('wk');
+        $this->useWorld($world = $this->world('catalog'));
 
         $this->get('/walk/greeting?locale=es-ES&name=Ana')->assertOk();
-        $this->useKey('wk');
+        $this->useWorld($world);
         $this->get('/walk/greeting?locale=es-ES&name=Bo')->assertOk();
 
-        $phrases = array_column($this->registeredPhrases(), 1);
-        $this->assertSame(1, count(array_keys($phrases, 'Hello {name}, welcome back')), 'One phrase for every user.');
-        $this->assertSame([], array_values(array_filter($phrases, fn (string $p) => str_contains($p, 'Ana') || str_contains($p, 'Bo,'))));
+        $this->assertEqualsCanonicalizing([[null, 'Pricing'], [null, 'Hello {name}, welcome back']], $this->registered($world), 'One phrase for every user, and no name in the catalog.');
     }
 
     /**
@@ -100,15 +95,14 @@ class ServerRenderContractTest extends ContractTestCase
      */
     public function testAValuePrintedInsideAnExcludedElementIsNeverAPhrase(): void
     {
-        $this->seedProject(['wk' => ['type' => 'write']]);
-        $this->useKey('wk');
+        $this->useWorld($world = $this->world('empty'));
 
         $this->get('/walk/excluded?locale=es-ES&brand=Acme')->assertOk()
             ->assertSee('<p data-langsys-phrase>Welcome to <b translate="no"><!--ls:brand-->Acme<!--/ls--></b> today</p>', false);
-        $this->assertSame([[null, 'Welcome to {m0o}{m0c} today']], $this->registeredPhrases(), 'One phrase, and the brand is not in it.');
+        $this->assertSame([[null, 'Welcome to {m0o}{m0c} today']], $this->registered($world), 'One phrase, and the brand is not in it.');
 
-        $this->seedProject(['wk' => ['type' => 'write']], ['phrases' => [['category' => null, 'phrase' => 'Welcome to {m0o}{m0c} today', 'translations' => ['es-es' => 'Bienvenido a {m0o}{m0c} hoy']]]]);
-        $this->useKey('wk');
+        // A project whose catalog translates that phrase.
+        $this->useWorld($this->world('excluded'));
 
         $this->get('/walk/excluded?locale=es-ES&brand=Zeta')->assertOk()
             ->assertSee('<p data-langsys-phrase>Bienvenido a <b translate="no"><!--ls:brand-->Zeta<!--/ls--></b> hoy</p>', false);
@@ -116,28 +110,27 @@ class ServerRenderContractTest extends ContractTestCase
 
     /**
      * SRV-3 for a key that may not write, with the capability drifted after the SDK learned it:
-     * the request leaves the double in a world that would accept this key's write, and still
-     * nothing is registered, because this request's decision was made. The control, a request
-     * that learns afresh in the drifted world, does register.
+     * the key may write only from the case's second address, the request starts from its first and
+     * moves to the second while it renders, so the flush after the response would be accepted, and
+     * still nothing is registered, because this request's decision was made. The control, a
+     * request that learns afresh from the second address, does register.
      */
     public function testAKeyThatMayNotWriteRegistersNothingEvenWhenTheWorldChanges(): void
     {
-        $this->seedProject(['ipk' => ['type' => 'ip_write', 'ip_allowlist' => []]], $this->_catalog());
-        $this->useKey('ipk');
+        $this->useWorld($this->world = $this->world('drift'), 'ip');
 
         $this->get('/walk/drift?locale=es-ES')->assertOk();
-        $this->assertNotContains([null, 'Talk to sales'], $this->registeredPhrases());
+        $this->assertNotContains([null, 'Talk to sales'], $this->registered($this->world));
 
-        $this->useKey('ipk');
+        $this->useWorld($this->world, 'ip');
         $this->get('/walk?locale=es-ES')->assertOk();
-        $this->assertContains([null, 'Talk to sales'], $this->registeredPhrases(), 'Control: in the drifted world this key may write.');
+        $this->assertContains([null, 'Talk to sales'], $this->registered($this->world), 'Control: from its second address this key may write.');
     }
 
     /** SRV-6: candidates are validated against the locales the server says the project serves. */
     public function testTheRequestLocaleIsValidatedAgainstTheProjectsLocales(): void
     {
-        $this->seedProject(['wk' => ['type' => 'write']], ['target_locales' => ['es-es', 'fr-fr']]);
-        $this->useKey('wk');
+        $this->useWorld($this->world('two-targets'));
 
         $served = $this->get('/locale', ['Accept-Language' => 'fr;q=0.9, en;q=0.8']);
         $served->assertSeeText('fr-FR');

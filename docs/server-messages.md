@@ -219,7 +219,7 @@ Write each translatable variant as its own sentence instead — `The invoice was
 
 ### Step 7 — Check your plurals and capitalised placeholders
 
-`trans_choice('messages.apples', $n)` with `:count apple|:count apples` becomes `{count, plural, one {# apple} other {# apples}}`, and `{0}` / `[1,*]` ranges map to exact counts and categories where they cover every number. A form with no ICU equivalent — `:Name` or `:NAME`, a range that skips a number — is registered as written and warned about in PHP's error log, where the core logs. Rewrite those lines: `:Name` as `{name}` with the value capitalised by your code, a plural as ICU.
+`trans_choice('messages.apples', $n)` with `:count apple|:count apples` becomes `{count, plural, one {# apple} other {# apples}}`, and `{0}` / `[1,*]` ranges map to exact counts and categories where they cover every number. A form with no ICU equivalent — `:Name` or `:NAME`, a range that skips a number — is registered as written and warned about in PHP's error log, where the core logs. Rewrite those lines: `:Name` as `{name}` with the value capitalised by your code, and a plural as one sentence over `:count` (`You have :count apples`), whose forms Langsys makes for every language, with a sentence that differs at zero as a line of its own, chosen in your code.
 
 ### Step 8 — Register ahead of time
 

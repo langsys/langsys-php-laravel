@@ -3,22 +3,29 @@
 Running list of deferred work and design decisions for
 `langsys/langsys-php-laravel`, so the context isn't lost between sessions.
 
-## 838: conformance to the SDK spec (8.5.9)
+## 838: conformance to the SDK spec (8.8.1)
 
 Graded row by row in `CONFORMANCE.md`. The design decisions and deferred work behind those rows are recorded here.
 
-### Release gate — the core this branch needs is tagged
+### Release gate — the core this branch is graded on is unreleased
 
-This branch depends on the 838 `langsys/langsys-php` core (`34cc23f`): `resetRequestState()`, `resolveRequestLocale()`, `resolve()`, `translateRich()`, `markResolved()`, `useMissFallback()`, `planSync()` / `applySync()`, the value-set declarations, the rule-object and app-message templates, the offline planner, the server-message API, the snapshot seam, the client without credentials and its `require_credentials` option, an excluded element kept whole inside a phrase, a scanner that reads a rich line and a rich choice, the reference-list reads, script and style bodies kept byte for byte, and `translate()` / `translatePage()` that never throw. v1.3.1 has none of that. On 838 itself `composer.json` still says `^1.3`; on `feature/move_previous_category` it says `^2.2.1`: `v2.2.0` (tagged, `43ce1b5`) carries all of it, and `v2.2.1` (tagged, `9585bc5`) adds the offline planner's messages-category move, which a keyless dry run needs:
+This branch is graded on the `langsys/langsys-php` core at `5933ebf`, eight commits past `v2.2.2` on `feature/spec_8_8_1_conformance`, through the local path repository below. `composer.json` requires `^2.2.1`; the range this package is released with is decided at the release, and the delegated rows are re-checked against the core's file at the tag it requires.
 
-- **Moving lines between key groups needs the core's 2.2.0** (tagged `v2.2.0`, `43ce1b5`), so `feature/move_previous_category` here requires `^2.2`. The core owns the map: `previous_categories` and `messages_previous_category` are Client options it applies when it renders and when it plans a sync, so the binding only hands config over (decided with langsys-php 2026-11-09, so render and sync read one copy). Pages and content blocks take no map: their category comes from the call or the markup.
-- **The contract double this branch vendors predates every 2.x core.** It is the standalone double at langsys-js-typescript tree `d7f89b89`, which reads `translations` on `POST /translatable-items` as a locale map; the 2.x core sends the list form, so 13 `SyncContractTest` tests answer 422 against any 2.x core, with or without the move. The core now runs its contract tier through the forwarder to an SDK test clone. Moving this suite there is hc811's to decide.
-- **CI on 838 fails by design**: it installs v1.3.1 from Packagist, and the suite calls core methods that release does not have. On `feature/move_previous_category` a clean Packagist install of `v2.2.1` runs the suite with only the 13 stale-double failures above and 2 cURL-wording failures on macOS (2026-11-09, at `d1ccfcc`).
+- **Moving lines between key groups is the core's.** `previous_categories` and `messages_previous_category` are Client options the core applies when it renders and when it plans a sync, so the binding only hands config over (decided with langsys-php 2026-11-09, so render and sync read one copy). Pages and content blocks take no map: their category comes from the call or the markup.
+- **CI installs the core from Packagist**, the newest tag `^2.2.1` resolves to, not the branch this package is graded on, and runs the `no-clone` suite: the clone suite needs an SDK test clone, which CI has none of.
 - **At publication**, the constraint is a tagged core and the local path repository (below) goes. The operator publishes every SDK at once, after all of them are green.
+
+### Decided: the contract tests run on the SDK test clone
+
+The contract tier is a real Langsys API on the SDK test clone (langsys `docs/sdk-test-clone.md`), reached through the fleet's forwarder vendored from langsys-js-typescript, as langsys-php's is, so what the API decides is decided by the API itself rather than by a double every SDK would have to keep in step with it. The harness (`tests/Contract/SeedFile.php`, `World.php`, `ContractTestCase.php`) is langsys-php's, in this package's range on the clone, range 80: ids `8000xxxx-…`, raw keys `laravel-…`, user tokens 150000 to 159999 and callers in 10.80.0.0/16, ten seed files at most, each with a thousand user tokens and four /24s.
+
+- **A seed file goes to the clone's owner before it lands.** The clone's seeder reads `tests/contract-seeds/*.json` with every other SDK's, and one file it refuses stops the reseed for all of them, so a new or changed file is dry-run by the clone's owner first.
+- **One run per reseed, per world instance.** A world module's `runs` sets how many runs a reseed serves, and the sync file carries one for each mutant re-run on the clone besides the suite's.
+- **The clone is shared.** A run takes a slot from the clone's owner, and the owner is told when it ends.
 
 ### Decided: the local path repository stays uncommitted
 
-For local development, `composer.json` carries a `repositories` path entry pointing at `../langsys-php-sdk` with `symlink: true`, plus a `versions` override pinning `langsys/langsys-php` to `2.2.1`. It is never committed, and the mesh's end-of-day sweep carries it as a standing exception.
+For local development, `composer.json` carries a `repositories` path entry pointing at `../langsys-php-sdk` with `symlink: true`, plus a `versions` override pinning `langsys/langsys-php` to `2.2.2`. It is never committed, and the mesh's end-of-day sweep carries it as a standing exception.
 
 - **The path is machine-specific.**
 - **The `versions` override is a local fiction.** When the checkout sits on an untagged feature branch, without the override it resolves as `dev-*` and fails `^2.2.1`. Committed, it would let anyone who clones this repo beside their own `langsys-php-sdk` build silently against whatever uncommitted state that tree holds, believing they had the Packagist release.
@@ -80,9 +87,9 @@ Mail and notifications are recognised from the call stack. Laravel has no event 
 
 A message the app defines itself implements the core's `HasAppMessageTemplate` and is found by the same token scan of app/ as FRM-7's declarations (`ClassDiscovery`), plus `langsys.messages.classes`; `langsys:cache` caches both. The core lists each (`MessageCatalog::addMessage()`), builds a class without its constructor and checks its markers against declared properties; a backed enum lists each case. A Laravel rule that also implements the contract stays a rule, listed per field. `langsys:sync` hands the core's plan the discovered classes and the templates the listing lists, so the `__()` that states a listed message never registers as a bare phrase too.
 
-### Decided: Blade marks printed values; it ships with its readers
+### Decided: Blade marks printed values; its readers are released first
 
-A Blade precompiler routes every `{{ }}` in visible text through `ValueMarker::value()`, which wraps the escaped value in `<!--ls:NAME-->…<!--/ls-->` (VAR-3, VAR-5); names follow the shared VAR-2 table (`PlaceholderNames`, the fleet's vectors executed in the tests). Attributes, raw-text elements, comments, `{!! !!}`, `Htmlable` values and translation calls are never marked. The echo stays a Blade echo, so Laravel's escaping, double encoding and echo handlers apply. VAR-4: it ships in the wave that releases the PHP and TypeScript readers, never before.
+A Blade precompiler routes every `{{ }}` in visible text through `ValueMarker::value()`, which wraps the escaped value in `<!--ls:NAME-->…<!--/ls-->` (VAR-3, VAR-5); names follow the shared VAR-2 table (`PlaceholderNames`, the fleet's vectors executed in the tests). Attributes, raw-text elements, comments, `{!! !!}`, `Htmlable` values and translation calls are never marked. The echo stays a Blade echo, so Laravel's escaping, double encoding and echo handlers apply. VAR-4: both readers that can meet its output are released, langsys-php v2.2.2's page walk and langsys-js-typescript v0.7.4's, so the emitter can ship with this package's next release.
 
 ### Not built: two guards
 
