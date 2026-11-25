@@ -337,6 +337,8 @@ class SyncContractTest extends ContractTestCase
      * `--watch` waits out its interval between checks, whatever the terminal's input holds, and a
      * view, a base-language file or the app's validation lines changed while it waits are synced at
      * the next check: the view's new phrase, the file's new line and the custom message register.
+     * The interval is timed between two checks with nothing to sync in between, since a sync
+     * against the API can take longer than the interval itself.
      */
     public function testWatchSyncsAgainWhenAFileChanges(): void
     {
@@ -364,7 +366,8 @@ class SyncContractTest extends ContractTestCase
                 touch($view, time() + 10);
             }
 
-            return $check < 3;
+            // Nothing changes after the third check, so the fourth comes after the wait alone.
+            return $check < 4;
         };
 
         try {
@@ -382,6 +385,6 @@ class SyncContractTest extends ContractTestCase
         $this->assertContains([null, 'Watched phrase'], $this->registered($this->world));
         $this->assertContains(['messages', 'Watched line'], $this->registered($this->world));
         $this->assertContains(['Errors', 'Tell us your email.'], $this->registered($this->world));
-        $this->assertGreaterThan(0.9, $checked[2] - $checked[1], 'The interval was waited out between checks.');
+        $this->assertGreaterThan(0.9, $checked[4] - $checked[3], 'The interval was waited out between two checks with nothing to sync.');
     }
 }
