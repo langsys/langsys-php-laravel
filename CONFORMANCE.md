@@ -6,7 +6,7 @@
 | **Spec version** | 8.8.1, committed at `79a215d43c9cd0063d80349649079a629313e5f4` on langsys2's `feature/838_write_key_gating` and unpublished |
 | **Core bound against** | langsys-php-sdk `5933ebf` (`v2.2.2-8-g5933ebf`, `feature/spec_8_8_1_conformance`, untagged), whose conformance file is canonical — see *Release gate* |
 | **Contract fixture** | `tests/contract-fixture/`, langsys-js-typescript v0.7.4 tree `f72fab59caae1822687ca0a61f6711dcfefc4e6d` (`git rev-parse <commit>:contract-fixture`), forwarding to an SDK test clone. Every contract test passes on langsys `dfc8976c` and langsys-ai `72fe7c1c`. |
-| **Derived** | 2026-11-19 by `git rev-parse` on the commit above; the text graded is byte-identical to the text read |
+| **Derived** | 2026-11-26 by `git rev-parse` on the commit above; the text graded is byte-identical to the text read |
 
 **The profile is the spec's.** Its per-SDK table names `langsys-php-laravel` with the profiles `server, binding`, bound over langsys-php-sdk, and rules for `all` bind every SDK.
 
@@ -192,7 +192,7 @@ Ranked by what each gap costs someone running the Laravel stack, not by rule ord
 
 ## Mutation record
 
-Each mutant was applied in place, run against the whole suite and reverted; the `X` mutants ran against the contract tests. **All 371 reddened a named test; none survived.** U18, U19, U21 to U41, M1 to M5, M8, M11, M15, M19, M22b to M22d, M23 to M36, T11 to T27, F9 to F11, P3, P5, L16 to L24, V2, V3, V5, V6, V8 to V24, V26 to V41, V43, K8 to K11, K15 to K23, G3, G6 to G14, W5, W7, W11 to W14, Z8, Z16, Z18 to Z29, Q15 to Q22, Y6 to Y9 and Y11 ran 2026-10-16 against the whole suite with core `e76ff40`, in a copy of this tree with its own `vendor`, K9 with the suite's input at its end, as a CI job's is; V7, V25, V42, V44 to V61, Y10 and Y12 to Y21 ran the same day the same way with core `34cc23f`. Q9 ran 2026-10-12 in place with core `2b175f2`, which differs from `4ef5825` only in documentation; Q10 to Q14 and U13 to U17 on 2026-10-13 the same way with core `a34ec81`, which carries `require_credentials`; and T6 on 2026-10-15 in a copy with its own `vendor`, with core `6d1a339`. Every other mutant ran 2026-10-03 in a `git worktree` with `vendor/langsys/langsys-php` linked to core `6e72a14` and that binding asserted by reflection before the run. The first column's letter names the area: `M` the lifecycle, translator, page, cache and Inertia guards; `T`, `F` and `P` the catalog translator, its file list and its wiring; `L` the request locale; `C` and `V` entry codes; `S`, `K` and `R` the listing source, the sync and listing commands, and runtime agreement, rule-object templates included; `A`, `E` and `N` label advice, piece names and the snapshot; `B` rule-object message spans; `G` the negotiated JSON message (FRM-5); `W` response kinds (FRM-4); `X` the contract tests; `Z` the fallback chain, escaping, the resolved marker, value sets and sync (FRM-2 to FRM-8, GATE-10); `D` laravel-data requests; `Q` an app with no key (FRM-1, FRM-3); `Y` Laravel's own rule objects and a listing that carries on past what it cannot read; `U` the Blade emitter and its names (VAR-2, VAR-5).
+Each mutant was applied in place, run against the whole suite and reverted; the `X` mutants ran against the contract tests. **All 387 reddened a named test; none survived.** U18, U19, U21 to U41, M1 to M5, M8, M11, M15, M19, M22b to M22d, M23 to M36, T11 to T27, F9 to F11, P3, P5, L16 to L24, V2, V3, V5, V6, V8 to V24, V26 to V41, V43, K8 to K11, K15 to K23, G3, G6 to G14, W5, W7, W11 to W14, Z8, Z16, Z18 to Z29, Q15 to Q22, Y6 to Y9 and Y11 ran 2026-10-16 against the whole suite with core `e76ff40`, in a copy of this tree with its own `vendor`, K9 with the suite's input at its end, as a CI job's is; V7, V25, V42, V44 to V61, Y10 and Y12 to Y21 ran the same day the same way with core `34cc23f`. Q9 ran 2026-10-12 in place with core `2b175f2`, which differs from `4ef5825` only in documentation; Q10 to Q14 and U13 to U17 on 2026-10-13 the same way with core `a34ec81`, which carries `require_credentials`; and T6 on 2026-10-15 in a copy with its own `vendor`, with core `6d1a339`. Every other mutant ran 2026-10-03 in a `git worktree` with `vendor/langsys/langsys-php` linked to core `6e72a14` and that binding asserted by reflection before the run. Z12, Z15, Z16, Z17, Z18, Z22, S10, S11, S12, S13, S14, K8, K9, K10, K11, K15, K16, K17, K18, K19, K20, K21, K22, R6, R12, F2, X1, X2, X3, G3 and M20 ran again on 2026-11-26 on the SDK test clone (langsys5 `dfc8976c`, langsys-ai-5 `72fe7c1c`) with core `5933ebf`, each against its contract test class on worlds no earlier run had written to; their rows name what reddened there beside what reddened in-process. H1 to H12 and H14 to H16 ran on 2026-11-24 in place against the `no-clone` suite with core `5933ebf`; H1 to H3, H8 and H9 also ran on 2026-11-26 against their contract class on the clone; H13 ran against the summary script. Z12, F2 and M20 also ran on 2026-11-26 in place against the `no-clone` suite, so their rows name every in-process kill; Z12 reddens only contract tests. The first column's letter names the area: `M` the lifecycle, translator, page, cache and Inertia guards; `T`, `F` and `P` the catalog translator, its file list and its wiring; `L` the request locale; `C` and `V` entry codes; `S`, `K` and `R` the listing source, the sync and listing commands, and runtime agreement, rule-object templates included; `A`, `E` and `N` label advice, piece names and the snapshot; `B` rule-object message spans; `G` the negotiated JSON message (FRM-5); `W` response kinds (FRM-4); `X` the contract tests; `Z` the fallback chain, escaping, the resolved marker, value sets and sync (FRM-2 to FRM-8, GATE-10); `D` laravel-data requests; `Q` an app with no key (FRM-1, FRM-3); `Y` Laravel's own rule objects and a listing that carries on past what it cannot read; `U` the Blade emitter and its names (VAR-2, VAR-5); `H` the moves (MOVE, MSG-6), the reference lists (REF-1), the documentation check (ICU-7), the seed files (CONF-2) and the VAR-4 citation.
 
 | Mutant | What it breaks | Reddened |
 |---|---|---|
@@ -218,7 +218,7 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | M17 | auto_flush re-added | `testEveryConfigKeyIsACoreOptionOrLaravelWiring` |
 | M18 | new public method | `testThePublicSurfaceIsTheOneArguedForHere` |
 | M19 | DetectLocale never sets app locale | `testABareLanguageCandidateMapsToTheProjectsDefault`, `testAJsonFailuresEntriesAreInTheLocaleServed`, `testAQueryValueIsNormalized`, `testASessionValueIsAStoredLocale`, and 11 more |
-| M20 | provider ignores api_url | `testTheMessageIsInTheLanguageTheServerServes`, `testAnUnservedLanguageGetsTheSourceInTheBaseLocale`, `testABladePageServesTheCatalogAndRegistersNothing`, `testThePageWalkServesTheCatalogAndRegistersTheMissAfterTheResponse`, and 15 more |
+| M20 | provider ignores api_url | `testAClientBuiltWithNoUrlReachesNoServer`, `testAClientAimedAtProductionFailsTheTest`, `testTheConfiguredApiUrlIsWhereTheSdkConnects`, `testAnApiUrlChangedAfterTheClientIsBuiltIsNotUsed`, and 2 more |
 | M21 | translator throws where SDK degrades | `testAnUnreachableApiRendersTheSourcePhraseAndQueuesNothing` |
 | M22b | the core's reads take the core's locale | `testAnEmptyLocaleReadsInLaravelsLocale`, `testGetCurrenciesReadsTheCoresListInLaravelsLocale`, `testGetDialCodesReadsTheCoresListInTheServedLocale`, `testGetLocalesFormatPassesTheFormatAndLaravelsLocale` |
 | M22c | the core's reads drop its answer | `testGetCountriesReadsTheCoresListInTheLocaleItIsGiven`, `testGetCurrenciesReadsTheCoresListInLaravelsLocale`, `testGetDialCodesReadsTheCoresListInTheServedLocale`, `testGetLocalesFormatPassesTheFormatAndLaravelsLocale` |
@@ -265,7 +265,7 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | T6 | explicit locale ignored | `testACancelledNotificationLeavesThePageItsOwnKind`, `testACapitalisingPlaceholderIsLookedUpAsWrittenAndWarned`, `testAConfiguredSnapshotAnswersWithNoNetwork`, `testAJsonKeyResolvesToItsLine`, and 13 more |
 | T7 | choice validation to Langsys | `testValidationKeysStayWithLaravel` |
 | F1 | validation.php included | `testTheSdkIsGivenTheFilesLaravelWouldReadInTheSourceLocale`, `testValidationLinesAreNotMigrationSourceFiles` |
-| F2 | app groups dropped from own tier | `testEveryLiteralCallAndBaseLanguageLineIsRegistered`, `testARuntimeKeyInsideALiteralGroupIsCoveredByTheGroup`, `testALineTheLangFilesTranslateIsStoredWithItsTranslations`, `testTheCountsNameWhatTheLangFilesAlreadyTranslate`, and 15 more |
+| F2 | app groups dropped from own tier | `testMigrateModeListsTheLangFilesProblems`, `testAKeyInAMovedGroupRendersItsPreviousCategorysTranslation`, `testWithoutAMoveTheSameKeyRendersTheSource`, `testAMoveDeclaredForAnotherGroupDoesNotApply`, and 30 more |
 | F3 | app path not excluded from fallback | `testTheSdkIsGivenTheFilesLaravelWouldReadInTheSourceLocale` |
 | F4 | tiers swapped | `testMigrateModeListsTheLangFilesProblems`, `testTheFrameworksOwnLinesAnswerWhatTheAppDoesNotDefine`, `testTheSdkIsGivenTheFilesLaravelWouldReadInTheSourceLocale` |
 | F5 | namespace tiers swapped | `testTheSdkIsGivenTheFilesLaravelWouldReadInTheSourceLocale` |
@@ -391,7 +391,7 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | B2 | every rule owns one message | `testEachFailureOfARuleObjectIsItsOwnEntry` |
 | G1 | no Content-Language | `testTheMessageIsInTheLanguageTheServerServes`, `testAnUnservedLanguageGetsTheSourceInTheBaseLocale`, `testTheMessageIsInTheNegotiatedLanguage`, `testALocaleTheAppResolvedIsTheMessagesLanguage` |
 | G2 | no Vary | `testTheMessageIsInTheLanguageTheServerServes`, `testTheMessageIsInTheNegotiatedLanguage`, `testAnUnservedLanguageGetsTheSourceInTheBaseLocale` |
-| G3 | message left as source | `testALocaleTheAppResolvedIsTheMessagesLanguage`, `testAnEntryRendersItsTemplateWithItsValues`, `testTheMessageIsInTheLanguageTheServerServes`, `testTheMessageIsInTheNegotiatedLanguage` |
+| G3 | message left as source | `testALocaleTheAppResolvedIsTheMessagesLanguage`, `testAnEntryRendersItsTemplateWithItsValues`, `testTheMessageIsInTheNegotiatedLanguage`, `testTheMessageIsInTheLanguageTheServerServes` |
 | G4 | app-resolved locale ignored | `testALocaleTheAppResolvedIsTheMessagesLanguage` |
 | G5 | redirect entries translated | `testThePropCarriesSourceTextEvenWhenTheCatalogHasATranslation` |
 | W1 | client kind ignored | `testAnInertiaPageGetsTheSource`, `testAnInertiaVisitGetsTheSource`, `testTheRouteGroupOverrideWins`, `testAMailableSentFromAClientPageIsTranslated`, and 2 more |
@@ -399,7 +399,7 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | W3 | Inertia route ignored | `testAnInertiaPageIsNotMarked`, `testAnInertiaPageGetsTheSource`, `testAMailableSentFromAClientPageIsTranslated`, `testPlainMailSentFromAClientPageIsTranslated`, and 1 more |
 | W4 | override ignored | `testTheRouteGroupOverrideWins` |
 | W5 | a notification not recognised | `testANotificationSentFromAClientPageIsTranslated` |
-| X1 | no flush after the response | `testThePageWalkServesTheCatalogAndRegistersTheMissAfterTheResponse`, `testTwoUsersPagesRegisterOnePhraseWithThePlaceholder`, `testAKeyThatMayNotWriteRegistersNothingEvenWhenTheWorldChanges` |
+| X1 | no flush after the response | `testThePageWalkServesTheCatalogAndRegistersTheMissAfterTheResponse`, `testAValuePrintedInsideAnExcludedElementIsNeverAPhrase`, `testAKeyThatMayNotWriteRegistersNothingEvenWhenTheWorldChanges` |
 | X2 | candidates not validated | `testTheRequestLocaleIsValidatedAgainstTheProjectsLocales` |
 | X3 | header not negotiated | `testTheRequestLocaleIsValidatedAgainstTheProjectsLocales` |
 | Z1 | runtime registration left on | `testABladePageServesTheCatalogAndRegistersNothing`, `testAFailureRegistersNothingAtRuntime`, `testNothingRegistersAtRuntime`, `testAnUndeclaredValueStaysAPlaceholder` |
@@ -413,13 +413,13 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | Z9 | any backed enum declared | `testDeclarationsAreFoundWithoutConfigurationAndAddedFromConfig` |
 | Z10 | configured sets ignored | `testDeclarationsAreFoundWithoutConfigurationAndAddedFromConfig`, `testTheCacheIsWrittenAndRead` |
 | Z11 | sets not given to the client | `testANonLiteralCallInAnInheritedAppMessageIsItsListing`, `testAnAppMessageRegistersUnderTheCategoryAndItsLiteralNowhereElse`, `testADeclaredValueLooksUpTheSentenceWithTheWordWrittenIn`, `testWithoutALabelTheValueIsTheWord`, and 1 more |
-| Z12 | Blade not scanned | `testEveryLiteralCallAndBaseLanguageLineIsRegistered`, `testALineHoldingALabelPlaceholderRegistersOnlyThroughTheValidationListing`, `testANonLiteralCallIsReportedWithItsFileAndLineAndFailsStrict`, `testALineTheLangFilesTranslateIsStoredWithItsTranslations`, and 1 more |
+| Z12 | Blade not scanned | `testEveryLiteralCallAndBaseLanguageLineIsRegistered`, `testALineHoldingALabelPlaceholderRegistersOnlyThroughTheValidationListing`, `testANonLiteralCallIsReportedWithItsFileAndLineAndFailsStrict`, `testALineTheLangFilesTranslateIsStoredWithItsTranslations`, and 9 more |
 | Z13 | strict ignored | `testANonLiteralCallIsReportedWithItsFileAndLineAndFailsStrict`, `testSyncChecksWithoutAKeyAndRegistersOnlyWithOne` |
 | Z14 | dry run registers | `testSyncChecksWithoutAKeyAndRegistersOnlyWithOne`, `testTheCountsNameWhatTheLangFilesAlreadyTranslate` |
-| Z15 | no target translations | `testALineTheLangFilesTranslateIsStoredWithItsTranslations`, `testTheCountsNameWhatTheLangFilesAlreadyTranslate` |
+| Z15 | no target translations | `testALineTheLangFilesTranslateIsStoredWithItsTranslations`, `testTheCountsNameWhatTheLangFilesAlreadyTranslate`, `testARichKeyLineRegistersTokenizedWithTheTranslationsThatLineUp` |
 | Z16 | the value marker runs in a scan | `testScanningAViewRunsWithoutTheValueMarker` |
-| Z17 | blade lines not remapped | `testANonLiteralCallIsReportedWithItsFileAndLineAndFailsStrict` |
-| Z18 | the scan writes Laravel's stock `@lang` | `testARichKeyLineRegistersTokenizedWithTheTranslationsThatLineUp`, `testARichLineRegistersOnceInTheFormThePageLooksUp`, `testTheCountsNameWhatTheLangFilesAlreadyTranslate` |
+| Z17 | blade lines not remapped | `testANonLiteralCallIsReportedWithItsFileAndLineAndFailsStrict`, `testTheBlockFormRegistersAsTheCallItPrints` |
+| Z18 | the scan writes Laravel's stock `@lang` | `testTheCountsNameWhatTheLangFilesAlreadyTranslate`, `testARichLineRegistersOnceInTheFormThePageLooksUp`, `testARichKeyLineRegistersTokenizedWithTheTranslationsThatLineUp` |
 | Z19 | @lang compiled by the switch | `testAViewCompiledOffEscapesCatalogTextOnceSwitchedOn` |
 | Z20 | no getHtml on Laravel's translator | `testAViewCompiledOffEscapesCatalogTextOnceSwitchedOn`, `testAViewCompiledOnRendersAsLaravelOnceSwitchedOff` |
 | Z21 | @choice left to Laravel | `testARichPluralRegistersOnceInTheFormThePageLooksUp`, `testCatalogMarkupIsEscapedThroughChoice` |
@@ -498,7 +498,7 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | K8 | --watch syncs nothing again | `testWatchSyncsAgainWhenAFileChanges` |
 | K9 | --watch waits on the terminal's input | `testWatchSyncsAgainWhenAFileChanges` |
 | K10 | --watch syncs with the client it started with | `testWatchSyncsAgainWhenAFileChanges` |
-| K11 | the scan blind to the app's own Blade | `testACallInsideTheAppsOwnBladeSyntaxIsRead`, `testAViewUsingTheAppsOwnComponentsIsRead` |
+| K11 | the scan blind to the app's own Blade | `testAViewUsingTheAppsOwnComponentsIsRead`, `testACallInsideTheAppsOwnBladeSyntaxIsRead` |
 | K15 | the block form left unread by sync | `testTheBlockFormRegistersAsTheCallItPrints` |
 | K16 | a comment's calls counted | `testTheBlockFormRegistersAsTheCallItPrints` |
 | K17 | a block holding an echo read as a literal | `testTheBlockFormRegistersAsTheCallItPrints` |
@@ -506,7 +506,7 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | K19 | one view that cannot compile aborts the sync | `testAViewThatCannotCompileIsReportedAndTheRestRead` |
 | K20 | a block's body dropped | `testTheBlockFormRegistersAsTheCallItPrints` |
 | K21 | an unreadable view passes --strict | `testAViewThatCannotCompileIsReportedAndTheRestRead` |
-| K22 | the validation listing never registered | `testAnAppMessageRegistersUnderTheCategoryAndItsLiteralNowhereElse`, `testEveryLiteralCallAndBaseLanguageLineIsRegistered`, `testWatchSyncsAgainWhenAFileChanges` |
+| K22 | the validation listing never registered | `testEveryLiteralCallAndBaseLanguageLineIsRegistered`, `testAnAppMessageRegistersUnderTheCategoryAndItsLiteralNowhereElse`, `testWatchSyncsAgainWhenAFileChanges` |
 | K23 | sync --strict passes a listing problem | `testStrictFailsOnAnInlineValidation` |
 | R6 | sync leaves app messages out | `testAnAppMessageRegistersUnderTheCategoryAndItsLiteralNowhereElse` |
 | R8 | a rule is listed twice | `testAnAppMessageIsListedOnceWithItsCode` |
@@ -567,6 +567,22 @@ Each mutant was applied in place, run against the whole suite and reverted; the 
 | Y1 | rule given no validator | `testLaravelsOwnRuleObjectsAreListedFromLaravelsLine` |
 | Y2 | Laravel rule objects asked for a template | `testLaravelsOwnRuleObjectsAreListedFromLaravelsLine` |
 | Y3 | one field aborts the listing | `testALaravelDataRequestIsListedLikeAFormRequest`, `testARuleObjectWithAMessageIsListedForEachField`, `testARuleObjectWithoutATemplateIsNamedWithTheInterface`, `testLaravelsOwnRuleObjectsAreListedFromLaravelsLine`, and 6 more |
+| H1 | the provider drops the group map | `testAKeyInAMovedGroupRendersItsPreviousCategorysTranslation`, `testAnEmptyPreviousCategoryReadsTheNoCategoryEntries`, `testALineWithMarkupTakesTheMoveToo`, `testAChoiceTakesTheMove`, and 3 more |
+| H2 | sync drops the group map | `testSyncRegistersAGroupsLinesWithTheirMove`, `testAKeylessDryRunPlansTheMove`, `testARenamedGroupRendersFromItsPreviousCategoryAndTheSyncMovesItsLines` |
+| H3 | the provider drops the messages previous category | `testAServerMessageRendersFromThePreviousMessagesCategory`, `testARenamedMessagesCategoryRendersFromThePreviousOneAndTheListedTemplateMovesIt` |
+| H4 | a configured '' messages previous category passed as none | `testAServerMessageRendersFromThePreviousMessagesCategory` |
+| H5 | an empty env var read as '' | `testAnEmptyMessagesPreviousCategoryEnvVarIsUnset` |
+| H6 | left-behind uses not warned of | `testALeftBehindUseIsAdviceEvenUnderStrict` |
+| H7 | a move conflict not reported | `testSyncReportsAMoveConflictAndFailsStrict` |
+| H8 | the core's lists held in a store no later request reads | `testAServerMessageRendersFromThePreviousMessagesCategory`, `testAListIsHeldAcrossRequestsInTheApplicationsCache` |
+| H9 | a list read in the core's own locale | `testGetCurrenciesReadsTheCoresListInLaravelsLocale`, `testAListIsHeldAcrossRequestsInTheApplicationsCache` |
+| H10 | ICU written into a phrase in the README | `testNoSurfaceWritesIcuIntoAPhraseOutsideTheNamedPassages` |
+| H11 | ICU written into a phrase in a doc | `testNoSurfaceWritesIcuIntoAPhraseOutsideTheNamedPassages` |
+| H12 | the catalog passage's mark no longer in its file | `testNoSurfaceWritesIcuIntoAPhraseOutsideTheNamedPassages` |
+| H13 | VAR-4 citing a tag that holds no implemented reader | the script under *Computed summary*: `langsys-php-sdk@v1.3.1`, whose file has no reader row, and `@v9.9.9`, no tag, each fail it |
+| H14 | a project id outside range 80 | `testEachSeedFileIsItsModuleRendered`, `testEveryIdIsUniqueAndInsideThisPackagesRanges` |
+| H15 | an argument named only in ASCII letters | `testItFailsOnIcuWrittenIntoAPhrase` |
+| H16 | a file git ignores scanned | `testAFileGitIgnoresIsNoSurface` |
 
 M20 substitutes a second closed port rather than removing the setting: removing it would point a mutant at the production API.
 
