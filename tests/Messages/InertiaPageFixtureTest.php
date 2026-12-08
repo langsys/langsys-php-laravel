@@ -2,6 +2,7 @@
 
 namespace Langsys\Laravel\Tests\Messages;
 
+use Composer\InstalledVersions;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\ServiceProvider as InertiaServiceProvider;
@@ -15,12 +16,17 @@ use Langsys\SDK\Client;
  * untouched, beside `langsys_errors`. The Vue binding vendors the file byte for byte and renders
  * the entries from it.
  *
- * The file is written by this test, never by hand. When what Laravel produces changes, the test
- * rewrites the file and fails, so the change is seen, committed, and sent to the Vue lane.
+ * The file is written by this test, never by hand, on the newest Inertia this package supports.
+ * When what that produces changes, the test rewrites the file and fails, so the change is seen,
+ * committed, and sent to the Vue lane. An older Inertia wraps the same props in a page object of
+ * its own shape, so there the props, component and URL are checked against the file.
  */
 class InertiaPageFixtureTest extends TestCase
 {
     private const FIXTURE = __DIR__ . '/../Fixtures/inertia/failed-form-page.json';
+
+    /** The Inertia the fixture is written from: the newest major `composer.json` allows. */
+    private const FIXTURE_INERTIA = '3.0.0';
 
     protected function getPackageProviders($app): array
     {
@@ -53,6 +59,15 @@ class InertiaPageFixtureTest extends TestCase
         $this->assertSame(['cc_number', 'amount'], array_keys($page['props']['errors']), "Inertia's own `errors` prop, untouched.");
         $this->assertSame(['required', 'max'], array_column($page['props']['langsys_errors'], 'code'));
         $this->assertSame(['max' => 100], $page['props']['langsys_errors'][1]['params']);
+
+        if (version_compare((string) InstalledVersions::getVersion('inertiajs/inertia-laravel'), self::FIXTURE_INERTIA, '<')) {
+            $fixture = json_decode((string) file_get_contents(self::FIXTURE), true);
+            $parts = ['component', 'props', 'url'];
+
+            $this->assertSame(array_intersect_key($fixture, array_flip($parts)), array_intersect_key($page, array_flip($parts)), 'The props, component or URL differ from the committed fixture.');
+
+            return;
+        }
 
         $json = json_encode($page, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
         $committed = is_file(self::FIXTURE) ? file_get_contents(self::FIXTURE) : null;

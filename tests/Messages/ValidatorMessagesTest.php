@@ -290,19 +290,29 @@ class ValidatorMessagesTest extends TestCase
     /**
      * Laravel's `Password` sends each line it printed as the listing lists it: a nested rule's with
      * its value as a marker, a requirement's as Laravel's line, so filling the template gives back
-     * Laravel's message.
+     * Laravel's message. That needs Laravel 12, which says which rules a Password applies; on
+     * Laravel 10 and 11 each line is sent as printed, and the listing reports the field with the
+     * message to declare for it.
      */
     public function testLaravelsPasswordSendsTheTemplatesTheListingLists(): void
     {
-        if (!method_exists(\Illuminate\Validation\Rules\Password::class, 'appliedRules')) {
-            $this->markTestSkipped('This Laravel does not say which rules a Password applies.');
-        }
-
         $request = new \Langsys\Laravel\Tests\Fixtures\Http\PasswordRequest();
         $validator = Validator::make(['pin' => 'ab cd'], $request->rules(), $request->messages());
         $validator->fails();
 
         $entries = $validator->serverMessages();
+
+        if (!method_exists(\Illuminate\Validation\Rules\Password::class, 'appliedRules')) {
+            $this->assertSame(array_map(fn (string $text) => [$text, []], $validator->errors()->get('pin')), array_map(fn ($entry) => [$entry->getTemplate(), $entry->getParams()], $entries));
+            $this->assertSame(array_fill(0, count($entries), \Illuminate\Validation\Rules\Password::class), array_map(fn ($entry) => $entry->getCode(), $entries), 'The code is the class Laravel records the failure under.');
+
+            $catalog = \Langsys\SDK\Messages\MessageCatalogCommand::collect([new \Langsys\Laravel\Messages\FormRequestSource([\Langsys\Laravel\Tests\Fixtures\Http\PasswordRequest::class])]);
+
+            $this->assertSame([], array_column($catalog->templates(), 'template'));
+            $this->assertSame(["PasswordRequest.pin: uses the rule object Illuminate\\Validation\\Rules\\Password, which declares no message ahead of time — declare its message in messages() as 'pin.Illuminate\\Validation\\Rules\\Password'"], $catalog->problems());
+
+            return;
+        }
 
         $this->assertSame([
             ['The pin field must be at least {min} characters.', ['min' => 8]],

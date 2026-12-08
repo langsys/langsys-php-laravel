@@ -114,13 +114,15 @@ final class QuotaExceeded implements HasAppMessageTemplate
 
 ## 8. Laravel 10, 11 and 12
 
-The suite passes on all three. To run it against one, in a copy of this package:
+The suite passes on all three, and on the oldest dependencies the constraints allow. To run it as CI does, in a copy of this package (Testbench 8 for Laravel 10, 9 for 11, 10 for 12):
 
 ```bash
 composer config audit.block-insecure false   # Laravel 10 and 11 only: Composer blocks their advisories
-composer require --dev -W "laravel/framework:10.*" "orchestra/testbench:^8.22"
-vendor/bin/phpunit --testsuite no-clone
+composer require --dev -W "laravel/framework:10.*" "orchestra/testbench:8.*"
+vendor/bin/phpunit --testsuite no-clone --fail-on-skipped --fail-on-incomplete
 ```
+
+For the oldest dependencies, run the Laravel 10 lines on PHP 8.1 with `composer update --prefer-lowest --prefer-stable` after the `require`. A skipped test fails CI, so a test whose answer differs between Laravel versions asserts what each version does rather than skipping.
 
 ## 9. Contract tests
 

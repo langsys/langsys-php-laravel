@@ -10,7 +10,14 @@ class PasswordRequest extends FormRequest
 {
     public function rules(): array
     {
-        return ['pin' => [Password::min(8)->max(12)->letters()->numbers()->symbols()->mixedCase()->uncompromised()->rules(['confirmed', new MaxWords(1), new TranslatedCodeRule()])]];
+        $password = Password::min(8);
+
+        // Laravel 10.0's Password has no maximum.
+        if (method_exists($password, 'max')) {
+            $password = $password->max(12);
+        }
+
+        return ['pin' => [$password->letters()->numbers()->symbols()->mixedCase()->uncompromised()->rules(['confirmed', new MaxWords(1), new TranslatedCodeRule()])]];
     }
 
     public function messages(): array

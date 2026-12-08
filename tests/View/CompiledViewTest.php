@@ -43,6 +43,12 @@ class CompiledViewTest extends TestCase
         $this->assertSame('<p>Pay now Ana</p>', Blade::render(self::TEMPLATE, ['name' => 'Ana']));
     }
 
+    /**
+     * What it renders is what Laravel's own translator answers. That differs by version: in
+     * `es-ES`, a line no lang file holds is `2 apples` from Laravel 11 on, which picks the form in
+     * the fallback locale, and `2 apple` on Laravel 10, which picks it in `es-ES`, a spelling none
+     * of its plural rules names.
+     */
     public function testAChoiceCompiledOnRendersAsLaravelOnceSwitchedOff(): void
     {
         $template = "<p>@choice(':count apple|:count apples', 2)</p>";
@@ -50,7 +56,8 @@ class CompiledViewTest extends TestCase
 
         $this->_switch(false);
 
-        $this->assertSame('<p>2 apples</p>', Blade::render($template));
+        $this->assertSame(Translator::class, get_class(app('translator')), 'Control: Laravel\'s own translator answers.');
+        $this->assertSame('<p>' . app('translator')->choice(':count apple|:count apples', 2) . '</p>', Blade::render($template));
     }
 
     public function testAViewCompiledOffEscapesCatalogTextOnceSwitchedOn(): void

@@ -198,16 +198,21 @@ class MessagesCommandTest extends TestCase
 
     /**
      * Laravel's `Password` states its message only once it has failed, and no app can give it a
-     * template: each line it can print — its nested rules', and one per requirement it checks — is
-     * listed from Laravel's own lines, a value as a marker, and nothing is reported.
+     * template. Laravel 12 says which rules a Password applies: each line it can print — its nested
+     * rules', and one per requirement it checks — is listed from Laravel's own lines, a value as a
+     * marker, and nothing is reported. Laravel 10 and 11 don't say, so the field is reported with
+     * the message to declare for it, as `Rules\File` is, and nothing of the rule's is listed.
      */
     public function testLaravelsPasswordIsListedFromItsLines(): void
     {
-        if (!method_exists(\Illuminate\Validation\Rules\Password::class, 'appliedRules')) {
-            $this->markTestSkipped('This Laravel does not say which rules a Password applies.');
-        }
-
         $templates = $this->_templates();
+
+        if (!method_exists(\Illuminate\Validation\Rules\Password::class, 'appliedRules')) {
+            $this->assertContains("StorePaymentRequest.pin: uses the rule object Illuminate\\Validation\\Rules\\Password, which declares no message ahead of time — declare its message in messages() as 'pin.Illuminate\\Validation\\Rules\\Password'", $this->_catalog()->problems());
+            $this->assertNotContains('The pin field must contain at least one letter.', $templates);
+
+            return;
+        }
 
         foreach (['The pin field must be a string.', 'The pin field must be at least {min} characters.', 'The pin field must contain at least one letter.'] as $template) {
             $this->assertContains($template, $templates);
