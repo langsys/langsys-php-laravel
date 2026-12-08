@@ -2,6 +2,9 @@
 
 namespace Langsys\Laravel\Tests;
 
+use BackedEnum;
+use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Lang;
 use Langsys\Laravel\Support\ValueSetDiscovery;
 use Langsys\Laravel\Tests\Fixtures\app\Enums\OrderStatus;
 use Langsys\Laravel\Tests\Fixtures\app\Enums\Plan;
@@ -61,6 +64,8 @@ class ValueSetsTest extends TestCase
     /** The case, its backing value and its display word all name the same member. */
     public function testADeclaredValueLooksUpTheSentenceWithTheWordWrittenIn(): void
     {
+        $this->_printEnumCases();
+
         $this->assertSame('El pedido está enviado.', __('The order is :status.', ['status' => OrderStatus::Shipped]));
         $this->assertSame('El pedido está enviado.', __('The order is :status.', ['status' => 'shipped']));
         $this->assertSame('Explorar libros', __('Browse :category', ['category' => 'Books']));
@@ -69,6 +74,8 @@ class ValueSetsTest extends TestCase
     /** An enum with no `label()` shows its value as the word, which is why the docs recommend one. */
     public function testWithoutALabelTheValueIsTheWord(): void
     {
+        $this->_printEnumCases();
+
         $this->assertSame('Upgrade to Pro', __('Upgrade to :plan', ['plan' => Plan::Pro]));
     }
 
@@ -99,5 +106,21 @@ class ValueSetsTest extends TestCase
 
         $this->artisan('langsys:clear')->assertExitCode(0);
         $this->assertFileDoesNotExist(ValueSetDiscovery::cachePath());
+    }
+
+    /**
+     * A case passed to `__()` prints as Laravel's own translator prints it. Laravel 12.42 and later
+     * print a backed case as its value; earlier releases print no enum, so an app on them registers
+     * how one prints, as here, or passes the value itself.
+     */
+    private function _printEnumCases(): void
+    {
+        if (version_compare(Application::VERSION, '12.42.0', '>=')) {
+            return;
+        }
+
+        foreach ([OrderStatus::class, Plan::class] as $enum) {
+            Lang::stringable($enum, fn (BackedEnum $case) => $case->value);
+        }
     }
 }

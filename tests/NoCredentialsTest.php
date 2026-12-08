@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Translation\Translator;
+use Illuminate\View\ViewException;
 use Langsys\Laravel\Facades\Langsys;
 use Langsys\Laravel\Support\ClientState;
 use Langsys\Laravel\Support\InertiaSsrProps;
@@ -256,7 +257,17 @@ class NoCredentialsTest extends TestCase
             }
         }
 
-        $this->get('/ping')->assertStatus(500);
+        // The request fails. Laravel's error page translates its title through `__()`, which throws
+        // too: Laravel then answers 500 without the page, except an early Laravel 10, such as 10.0,
+        // which lets the page's failure escape.
+        try {
+            $status = $this->get('/ping')->status();
+        } catch (ViewException $exception) {
+            $this->assertInstanceOf(ConfigurationException::class, $exception->getPrevious(), 'The error page failed on the same missing key.');
+            $status = 500;
+        }
+
+        $this->assertSame(500, $status);
     }
 
     /** The option is read as the core reads it: the string "false", as a config file may hold it, is off. */
