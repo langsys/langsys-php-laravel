@@ -54,10 +54,11 @@ class LaravelCacheAdapter implements CacheInterface
 
     /**
      * The configured TTL (`langsys.cache.ttl`). The SDK reads it as how long a
-     * catalog stays fresh before it revalidates it (CACHE-3), and keeps the
+     * catalog stays fresh before it asks the API again (CACHE-3), and keeps the
      * catalog a week past that so a failed refresh still has one to serve
-     * (CACHE-2). Without it the SDK counts its own default of an hour,
-     * whatever the application configured.
+     * (CACHE-2). Without it the SDK reads `LANGSYS_CACHE_TTL` from the process
+     * environment, which misses a TTL set in the config file or held only in a
+     * cached config.
      */
     public function getDefaultTtl(): int
     {

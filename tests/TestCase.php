@@ -131,6 +131,17 @@ abstract class TestCase extends OrchestraTestCase
     }
 
     /**
+     * A catalog the SDK fetched at `$fetchedAt`, held in the cache the client reads: fresh or due
+     * by the time since then.
+     *
+     * @param array<string, array<string, ?string>> $catalog category => phrase => translation
+     */
+    protected function holdCatalog(Client $client, string $locale, array $catalog, int $fetchedAt): void
+    {
+        $client->getCache()->set(self::_catalogKey($locale), self::_heldCatalog($catalog, $fetchedAt));
+    }
+
+    /**
      * The SDK's own catalog key. If its shape changes, seeded catalogs stop
      * being found, lookups fall through to the closed port and degrade to
      * source text — so tests seeding through here go red rather than passing
@@ -142,15 +153,15 @@ abstract class TestCase extends OrchestraTestCase
     }
 
     /**
-     * The entry the SDK writes for a catalog it fetched just now: no ETag, so
-     * nothing is revalidated, and fetched this second, so the catalog is fresh
-     * and decides misses as a live one does (CACHE-3).
+     * The entry the SDK writes for a catalog it fetched: no ETag, so nothing
+     * is revalidated, and by default fetched this second, so the catalog is
+     * fresh and decides misses as a live one does (CACHE-3).
      *
      * @param array<string, array<string, ?string>> $catalog
      * @return array{etag: null, fetched_at: int, catalog: array<string, array<string, ?string>>}
      */
-    private static function _heldCatalog(array $catalog): array
+    private static function _heldCatalog(array $catalog, ?int $fetchedAt = null): array
     {
-        return ['etag' => null, 'fetched_at' => time(), 'catalog' => $catalog];
+        return ['etag' => null, 'fetched_at' => $fetchedAt ?? time(), 'catalog' => $catalog];
     }
 }

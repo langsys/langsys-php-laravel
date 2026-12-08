@@ -99,6 +99,25 @@ class LaravelCacheAdapterTest extends TestCase
     }
 
     /**
+     * CACHE-2. The SDK writes a catalog with a lifetime of its own, a week
+     * past `langsys.cache.ttl`, so a catalog whose refresh fails still has
+     * one to serve. The lifetime it passes wins over the configured one.
+     */
+    public function testAnExplicitTtlOutlastsTheConfiguredOne(): void
+    {
+        $adapter = new LaravelCacheAdapter($this->app['cache']->store('array'), 'langsys:', 60);
+
+        $adapter->set('catalog_test-project_es-es_icu', ['UI' => ['Save' => 'Guardar']], 120);
+        $this->travel(61)->seconds();
+
+        $this->assertNotNull($adapter->get('catalog_test-project_es-es_icu'), 'Expired at the configured TTL, not the one the SDK passed.');
+
+        $this->travel(60)->seconds();
+
+        $this->assertNull($adapter->get('catalog_test-project_es-es_icu'), 'Control: the TTL the SDK passed must still expire the entry.');
+    }
+
+    /**
      * BIND-5 and CAT-1: a registered-but-untranslated phrase is present with a
      * null value, and has to come back as exactly that. A store that dropped
      * the key would turn "registered, translation running" into a miss, and

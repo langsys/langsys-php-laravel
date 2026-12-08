@@ -54,6 +54,10 @@ Republish the config (`php artisan vendor:publish --tag=langsys-config --force`)
 - **New keys**, all optional: `enabled` (`LANGSYS_ENABLED`, the one off switch), `require_credentials` (`LANGSYS_REQUIRE_CREDENTIALS`), `response_kinds`, `value_sets`, `sync_paths`, `previous_categories`, `snapshot` (`LANGSYS_SNAPSHOT`), and `messages` (the validation-message category and its previous name, response key, piece names and the app-message classes kept outside app/).
 - **A missing key no longer fails.** 1.x threw on the first translation of an app without `LANGSYS_API_KEY` or `LANGSYS_PROJECT_ID`; 2.0 returns what Laravel returns. Where a missing key is a mistake, such as production, set `LANGSYS_REQUIRE_CREDENTIALS=true` to keep the exception: the first use throws the core's `ConfigurationException`, and booting never does.
 
+### Cached catalogs stay longer
+
+The SDK keeps each catalog in your cache store for `langsys.cache.ttl` plus a week, so a catalog whose refresh fails still has one to serve; a 1.x entry lasted an hour, whatever the TTL. On a Redis or Memcached store with a memory limit, allow for one catalog per project and locale held that long. Catalogs are stored under a new key, so each locale's first request after the upgrade downloads its catalog in full, and the 1.x entries expire on their own within the hour.
+
 ### Inertia: the seeded locale is lowercase
 
 `InertiaSsrProps::share()` hands `initialTranslationsLocale` as `es-es` (1.x: `es-ES`), the form every Langsys SDK identifies a locale by. The JS SDKs accept either, so the hand-off is unchanged; update anything of your own that reads the prop and expects `es-ES`.

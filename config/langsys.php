@@ -202,8 +202,13 @@ return [
     | The catalog is cached through Laravel's cache. `store` selects a store
     | from config/cache.php (null = the default store). The SDK's own file and
     | redis drivers are bypassed entirely. `ttl` is how long a catalog stays
-    | fresh, in seconds: after it the SDK asks the API whether the catalog
-    | changed rather than downloading it again (0: never refresh it).
+    | fresh, in seconds. Once it has passed, or after the app registers
+    | phrases, the SDK asks the API again: whether the catalog changed when the
+    | API gave it an ETag, else for the whole catalog. A catalog is kept a week
+    | past its TTL, so one whose refresh fails keeps serving. With 0 a catalog
+    | is asked for again only after the app registers phrases. What the SDK
+    | caches with no lifetime of its own, such as the project's settings and
+    | the reference lists, lasts `ttl` too (0: until evicted).
     |
     */
 
