@@ -113,7 +113,7 @@ use Langsys\SDK\Messages\TranslatesAs;
 enum OrderStatus: string { case Shipped = 'shipped'; case Delivered = 'delivered'; }
 ```
 
-`__('Your order is :status.', ['status' => $order->status])` is then registered once per value, the word written in, and each sentence is translated whole. Laravel 10 and 11 print no enum in a replacement, so there pass `$order->status->value`, or tell Laravel how one prints with `Lang::stringable()`. Declarations in `app/` are found without configuration; `langsys.value_sets` lists classes kept elsewhere, and `php artisan langsys:cache` caches the discovery.
+`__('Your order is :status.', ['status' => $order->status])` is then registered once per value, the word written in, and each sentence is translated whole. Laravel before 12.42 prints no enum in a replacement, so there pass `$order->status->value`, or tell Laravel how one prints with `Lang::stringable()`. Declarations in `app/` are found without configuration; `langsys.value_sets` lists classes kept elsewhere, and `php artisan langsys:cache` caches the discovery.
 
 #### Categories come from groups
 

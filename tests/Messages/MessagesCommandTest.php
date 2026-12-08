@@ -198,10 +198,11 @@ class MessagesCommandTest extends TestCase
 
     /**
      * Laravel's `Password` states its message only once it has failed, and no app can give it a
-     * template. Laravel 12 says which rules a Password applies: each line it can print — its nested
-     * rules', and one per requirement it checks — is listed from Laravel's own lines, a value as a
-     * marker, and nothing is reported. Laravel 10 and 11 don't say, so the field is reported with
-     * the message to declare for it, as `Rules\File` is, and nothing of the rule's is listed.
+     * template. Laravel 12.6 and later say which rules a Password applies: each line it can print —
+     * its nested rules', and one per requirement it checks — is listed from Laravel's own lines, a
+     * value as a marker, and nothing is reported. Earlier releases don't say, so the field is
+     * reported with the message to declare for it, as `Rules\File` is, and nothing of the rule's is
+     * listed.
      */
     public function testLaravelsPasswordIsListedFromItsLines(): void
     {

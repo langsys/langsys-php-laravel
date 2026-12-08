@@ -290,9 +290,9 @@ class ValidatorMessagesTest extends TestCase
     /**
      * Laravel's `Password` sends each line it printed as the listing lists it: a nested rule's with
      * its value as a marker, a requirement's as Laravel's line, so filling the template gives back
-     * Laravel's message. That needs Laravel 12, which says which rules a Password applies; on
-     * Laravel 10 and 11 each line is sent as printed, and the listing reports the field with the
-     * message to declare for it.
+     * Laravel's message. That needs Laravel 12.6 or later, which says which rules a Password
+     * applies. Before it, the listing reports the field with the message to declare for it, and
+     * the lines go out without markers, as Laravel printed them in the source language.
      */
     public function testLaravelsPasswordSendsTheTemplatesTheListingLists(): void
     {
@@ -341,6 +341,32 @@ class ValidatorMessagesTest extends TestCase
             'The given pin has appeared in a data leak. Please choose a different pin.',
         ], array_column($catalog->templates(), 'template'), 'The listing lists every line it can print, a requirement the app worded as the app worded it.');
         $this->assertStringContainsString('PasswordRequest.pin: is a rule object without a template', implode("\n", $catalog->problems()), 'A rule object given to Password with no template is reported, as anywhere else.');
+    }
+
+    /**
+     * A message the app declares for `Password` is what Laravel prints in place of the rule's
+     * lines, on every Laravel: the listing lists it and reports nothing, and a failure sends it in
+     * the source language, whatever the request's. Before Laravel 12.6 it is how a Password's
+     * failure is translated.
+     */
+    public function testAMessageDeclaredForLaravelsPasswordIsListedAndSent(): void
+    {
+        Lang::addLines(['validation.min.string' => 'El campo :attribute debe tener al menos :min caracteres.'], 'es');
+        $request = new \Langsys\Laravel\Tests\Fixtures\Http\DeclaredPasswordRequest();
+
+        foreach (['en', 'es'] as $locale) {
+            app()->setLocale($locale);
+            $validator = Validator::make(['pin' => 'ab'], $request->rules(), $request->messages());
+            $validator->fails();
+
+            $this->assertSame(['Choose a stronger pin.'], $validator->errors()->get('pin'), "Control: in $locale Laravel prints the declared message alone.");
+            $this->assertSame([['Choose a stronger pin.', [], \Illuminate\Validation\Rules\Password::class]], array_map(fn ($entry) => [$entry->getTemplate(), $entry->getParams(), $entry->getCode()], $validator->serverMessages()), "Sent in $locale.");
+        }
+
+        $catalog = \Langsys\SDK\Messages\MessageCatalogCommand::collect([new \Langsys\Laravel\Messages\FormRequestSource([\Langsys\Laravel\Tests\Fixtures\Http\DeclaredPasswordRequest::class])]);
+
+        $this->assertSame(['Choose a stronger pin.'], array_column($catalog->templates(), 'template'));
+        $this->assertSame([], $catalog->problems());
     }
 
     /** A rule's message Laravel files under another field is that field's, as text, and the rule's own field sends none. */

@@ -19,7 +19,7 @@ use Langsys\SDK\Client;
  * The file is written by this test, never by hand, on the newest Inertia this package supports.
  * When what that produces changes, the test rewrites the file and fails, so the change is seen,
  * committed, and sent to the Vue lane. An older Inertia wraps the same props in a page object of
- * its own shape, so there the props, component and URL are checked against the file.
+ * its own shape, so there the props, component, URL and version are checked against the file.
  */
 class InertiaPageFixtureTest extends TestCase
 {
@@ -62,9 +62,9 @@ class InertiaPageFixtureTest extends TestCase
 
         if (version_compare((string) InstalledVersions::getVersion('inertiajs/inertia-laravel'), self::FIXTURE_INERTIA, '<')) {
             $fixture = json_decode((string) file_get_contents(self::FIXTURE), true);
-            $parts = ['component', 'props', 'url'];
+            $parts = ['component', 'props', 'url', 'version'];
 
-            $this->assertSame(array_intersect_key($fixture, array_flip($parts)), array_intersect_key($page, array_flip($parts)), 'The props, component or URL differ from the committed fixture.');
+            $this->assertSame(array_intersect_key($fixture, array_flip($parts)), array_intersect_key($page, array_flip($parts)), 'The props, component, URL or version differ from the committed fixture.');
 
             return;
         }

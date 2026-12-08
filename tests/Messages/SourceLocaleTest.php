@@ -156,7 +156,7 @@ class SourceLocaleTest extends TestCase
 
         // Laravel 10.0 has no missing-key handler: no one is told anything, and the entries are
         // still built.
-        $this->missingKeyHandler(function ($key, $replace, $locale) use (&$heard) {
+        $handled = $this->missingKeyHandler(function ($key, $replace, $locale) use (&$heard) {
             $heard[] = "$locale:$key";
         });
 
@@ -167,6 +167,7 @@ class SourceLocaleTest extends TestCase
         $validator = Validator::make($data, $rules, $messages);
         $validator->fails();
         $this->assertNotEmpty($validator->serverMessages(), 'Control: entries were built.');
+        $this->assertSame($handled, $laravel !== [], 'Control: Laravel tells the handler of its misses wherever it has one.');
 
         $this->assertSame($laravel, $heard);
     }
@@ -178,7 +179,7 @@ class SourceLocaleTest extends TestCase
 
         // Laravel 10.0 has no missing-key handler: no one is told anything, and the listing still
         // reads the requests.
-        $this->missingKeyHandler(function ($key, $replace, $locale) use (&$heard) {
+        $handled = $this->missingKeyHandler(function ($key, $replace, $locale) use (&$heard) {
             $heard[] = "$locale:$key";
         });
 
@@ -186,6 +187,9 @@ class SourceLocaleTest extends TestCase
 
         $this->assertNotEmpty($catalog->templates(), 'Control: the listing read the requests.');
         $this->assertSame([], $heard);
+
+        $this->app['translator']->get('validation.no_such_line');
+        $this->assertSame($handled, $heard !== [], 'Control: the handler hears a miss wherever Laravel has one.');
     }
 
     /** A message the app declared for a rule object is Laravel's pick over the rule's own, at runtime and in the listing. */

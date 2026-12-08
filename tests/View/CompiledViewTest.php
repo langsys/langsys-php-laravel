@@ -44,10 +44,10 @@ class CompiledViewTest extends TestCase
     }
 
     /**
-     * What it renders is what Laravel's own translator answers. That differs by version: in
-     * `es-ES`, a line no lang file holds is `2 apples` from Laravel 11 on, which picks the form in
-     * the fallback locale, and `2 apple` on Laravel 10, which picks it in `es-ES`, a spelling none
-     * of its plural rules names.
+     * What it renders is what Laravel's own translator answers, built as the app configures it.
+     * That differs by version: in `es-ES`, a line no lang file holds is `2 apples` from Laravel
+     * 11.20 on, which picks the form in the fallback locale, and `2 apple` before it, which picks
+     * it in `es-ES`, a spelling none of its plural rules names.
      */
     public function testAChoiceCompiledOnRendersAsLaravelOnceSwitchedOff(): void
     {
@@ -56,8 +56,11 @@ class CompiledViewTest extends TestCase
 
         $this->_switch(false);
 
+        $laravel = new Translator($this->app['translation.loader'], $this->app->getLocale());
+        $laravel->setFallback(config('app.fallback_locale'));
+
         $this->assertSame(Translator::class, get_class(app('translator')), 'Control: Laravel\'s own translator answers.');
-        $this->assertSame('<p>' . app('translator')->choice(':count apple|:count apples', 2) . '</p>', Blade::render($template));
+        $this->assertSame('<p>' . $laravel->choice(':count apple|:count apples', 2) . '</p>', Blade::render($template));
     }
 
     public function testAViewCompiledOffEscapesCatalogTextOnceSwitchedOn(): void

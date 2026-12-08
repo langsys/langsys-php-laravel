@@ -109,13 +109,13 @@ class ValueSetsTest extends TestCase
     }
 
     /**
-     * A case passed to `__()` prints as Laravel's own translator prints it. Laravel 12 prints a
-     * backed case as its value; Laravel 10 and 11 print no enum, so an app on them registers how
-     * one prints, as here, or passes the value itself.
+     * A case passed to `__()` prints as Laravel's own translator prints it. Laravel 12.42 and later
+     * print a backed case as its value; earlier releases print no enum, so an app on them registers
+     * how one prints, as here, or passes the value itself.
      */
     private function _printEnumCases(): void
     {
-        if (version_compare(Application::VERSION, '12.0.0', '>=')) {
+        if (version_compare(Application::VERSION, '12.42.0', '>=')) {
             return;
         }
 
