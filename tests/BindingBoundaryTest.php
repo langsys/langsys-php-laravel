@@ -55,7 +55,7 @@ class BindingBoundaryTest extends TestCase
      * unnoticed. Methods declared by each class itself.
      */
     private const PUBLIC_SURFACE = [
-        'Langsys\\Laravel\\Cache\\LaravelCacheAdapter'                  => ['__construct', 'clear', 'delete', 'get', 'has', 'set'],
+        'Langsys\\Laravel\\Cache\\LaravelCacheAdapter'                  => ['__construct', 'clear', 'delete', 'get', 'getDefaultTtl', 'has', 'set'],
         'Langsys\\Laravel\\Console\\CacheCommand'                       => ['handle'],
         'Langsys\\Laravel\\Console\\ClearCommand'                       => ['handle'],
         'Langsys\\Laravel\\Console\\MessagesCommand'                    => ['handle'],

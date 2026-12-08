@@ -201,7 +201,9 @@ return [
     |
     | The catalog is cached through Laravel's cache. `store` selects a store
     | from config/cache.php (null = the default store). The SDK's own file and
-    | redis drivers are bypassed entirely.
+    | redis drivers are bypassed entirely. `ttl` is how long a catalog stays
+    | fresh, in seconds: after it the SDK asks the API whether the catalog
+    | changed rather than downloading it again (0: never refresh it).
     |
     */
 

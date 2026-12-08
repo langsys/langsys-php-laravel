@@ -80,8 +80,9 @@ class LaravelCacheAdapterTest extends TestCase
     }
 
     /**
-     * The SDK writes its catalog without a TTL, so a write with none lasts
-     * `langsys.cache.ttl`, not CacheInterface's default of 3600.
+     * The SDK writes some entries without a TTL, such as the project's
+     * authorization, so a write with none lasts `langsys.cache.ttl`, not
+     * CacheInterface's default of 3600.
      */
     public function testTheConfiguredTtlAppliesWhenTheSdkPassesNone(): void
     {

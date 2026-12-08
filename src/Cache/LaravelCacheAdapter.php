@@ -39,8 +39,8 @@ class LaravelCacheAdapter implements CacheInterface
 
     /**
      * $ttl defaults to null rather than CacheInterface's 3600: the SDK writes
-     * its catalog without passing one, and a write with none lasts the
-     * configured TTL.
+     * some entries without passing one, such as the project's authorization,
+     * and a write with none lasts the configured TTL.
      */
     public function set($key, $value, $ttl = null)
     {
@@ -50,6 +50,18 @@ class LaravelCacheAdapter implements CacheInterface
         return $ttl > 0
             ? $this->store->put($this->prefix . $key, $value, $ttl)
             : $this->store->forever($this->prefix . $key, $value);
+    }
+
+    /**
+     * The configured TTL (`langsys.cache.ttl`). The SDK reads it as how long a
+     * catalog stays fresh before it revalidates it (CACHE-3), and keeps the
+     * catalog a week past that so a failed refresh still has one to serve
+     * (CACHE-2). Without it the SDK counts its own default of an hour,
+     * whatever the application configured.
+     */
+    public function getDefaultTtl(): int
+    {
+        return $this->defaultTtl;
     }
 
     public function has($key)
