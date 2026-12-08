@@ -3,16 +3,16 @@
 Running list of deferred work and design decisions for
 `langsys/langsys-php-laravel`, so the context isn't lost between sessions.
 
-## 838: conformance to the SDK spec (8.8.1)
+## 838: conformance to the SDK spec (8.9.0)
 
 Graded row by row in `CONFORMANCE.md`. The design decisions and deferred work behind those rows are recorded here.
 
-### Release gate — the core this branch is graded on is unreleased
+### Release gate — graded on the released core
 
-This branch is graded on the `langsys/langsys-php` core at `5933ebf`, eight commits past `v2.2.2` on `feature/spec_8_8_1_conformance`, through the local path repository below. `composer.json` requires `^2.2.1`; the range this package is released with is decided at the release, and the delegated rows are re-checked against the core's file at the tag it requires.
+This branch is graded on `langsys/langsys-php` `v2.3.0` (`0347340`), which `composer.json` requires (`^2.3.0`), and the delegated rows cite that tag's file.
 
 - **Moving lines between key groups is the core's.** `previous_categories` and `messages_previous_category` are Client options the core applies when it renders and when it plans a sync, so the binding only hands config over (decided with langsys-php 2026-11-09, so render and sync read one copy). Pages and content blocks take no map: their category comes from the call or the markup.
-- **CI installs the core from Packagist**, the newest tag `^2.2.1` resolves to, not the branch this package is graded on, and runs the `no-clone` suite: the clone suite needs an SDK test clone, which CI has none of.
+- **CI installs the core from Packagist**, the newest tag `^2.3.0` resolves to, and runs the `no-clone` suite: the clone suite needs an SDK test clone, which CI has none of.
 - **At publication**, the constraint is a tagged core and the local path repository (below) goes. The operator publishes every SDK at once, after all of them are green.
 
 ### Decided: the contract tests run on the SDK test clone
@@ -25,10 +25,10 @@ The contract tier is a real Langsys API on the SDK test clone (langsys `docs/sdk
 
 ### Decided: the local path repository stays uncommitted
 
-For local development, `composer.json` carries a `repositories` path entry pointing at `../langsys-php-sdk` with `symlink: true`, plus a `versions` override pinning `langsys/langsys-php` to `2.2.2`. It is never committed, and the mesh's end-of-day sweep carries it as a standing exception.
+For local development, `composer.json` carries a `repositories` path entry pointing at `../langsys-php-sdk` with `symlink: true`, plus a `versions` override pinning `langsys/langsys-php` to `2.3.0`. It is never committed, and the mesh's end-of-day sweep carries it as a standing exception.
 
 - **The path is machine-specific.**
-- **The `versions` override is a local fiction.** When the checkout sits on an untagged feature branch, without the override it resolves as `dev-*` and fails `^2.2.1`. Committed, it would let anyone who clones this repo beside their own `langsys-php-sdk` build silently against whatever uncommitted state that tree holds, believing they had the Packagist release.
+- **The `versions` override is a local fiction.** When the checkout sits on an untagged feature branch, without the override it resolves as `dev-*` and fails `^2.3.0`. Committed, it would let anyone who clones this repo beside their own `langsys-php-sdk` build silently against whatever uncommitted state that tree holds, believing they had the Packagist release.
 - **Consumers are unaffected either way.** Composer ignores a dependency's `repositories`, so the hazard is to developers of this package, not users of it.
 - **It is also a live integration check.** The SDK's uncommitted edits run in this suite without a reinstall, so a core change that breaks the wrapper shows up here before it is tagged.
 

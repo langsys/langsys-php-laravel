@@ -80,8 +80,9 @@ class LaravelCacheAdapterTest extends TestCase
     }
 
     /**
-     * The SDK writes its catalog without a TTL, so a write with none lasts
-     * `langsys.cache.ttl`, not CacheInterface's default of 3600.
+     * The SDK writes some entries without a TTL, such as the project's
+     * authorization, so a write with none lasts `langsys.cache.ttl`, not
+     * CacheInterface's default of 3600.
      */
     public function testTheConfiguredTtlAppliesWhenTheSdkPassesNone(): void
     {
@@ -95,6 +96,25 @@ class LaravelCacheAdapterTest extends TestCase
         $this->travel(3600)->seconds();
 
         $this->assertNull($adapter->get('translations_en'), 'Control: the configured TTL must still expire the entry.');
+    }
+
+    /**
+     * CACHE-2. The SDK writes a catalog with a lifetime of its own, a week
+     * past `langsys.cache.ttl`, so a catalog whose refresh fails still has
+     * one to serve. The lifetime it passes wins over the configured one.
+     */
+    public function testAnExplicitTtlOutlastsTheConfiguredOne(): void
+    {
+        $adapter = new LaravelCacheAdapter($this->app['cache']->store('array'), 'langsys:', 60);
+
+        $adapter->set('catalog_test-project_es-es_icu', ['UI' => ['Save' => 'Guardar']], 120);
+        $this->travel(61)->seconds();
+
+        $this->assertNotNull($adapter->get('catalog_test-project_es-es_icu'), 'Expired at the configured TTL, not the one the SDK passed.');
+
+        $this->travel(60)->seconds();
+
+        $this->assertNull($adapter->get('catalog_test-project_es-es_icu'), 'Control: the TTL the SDK passed must still expire the entry.');
     }
 
     /**

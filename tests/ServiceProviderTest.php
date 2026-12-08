@@ -83,6 +83,32 @@ class ServiceProviderTest extends TestCase
         $this->assertSame(['UI' => ['Save' => 'Salvar']], $other->get('translations_another-project_es-es'));
     }
 
+    /**
+     * CACHE-3 and CACHE-2 through Laravel's config: `langsys.cache.ttl` is how
+     * long a catalog stays fresh, read by the core from the cache the provider
+     * builds. A catalog fetched two minutes ago is due under a TTL of a minute,
+     * so the core tries to refresh it; with the API refusing, the catalog held
+     * keeps serving and decides no misses. Under ten minutes the same catalog
+     * is fresh, and decides them.
+     */
+    public function testTheConfiguredTtlIsHowLongACatalogStaysFresh(): void
+    {
+        foreach ([60 => [], 600 => ['Talk to sales']] as $ttl => $queued) {
+            config()->set('langsys.cache.ttl', $ttl);
+            $this->app->forgetInstance(Client::class);
+            $client = $this->offlineClient([], ['cache' => $this->app->make(Client::class)->getCache()]);
+            $this->holdCatalog($client, 'it-it', ['__uncategorized__' => ['Pricing' => 'Prezzi']], time() - 120);
+
+            $this->assertSame('Prezzi', $client->translate('Pricing', 'it-IT'), "TTL $ttl: the catalog held serves.");
+
+            $client->translate('Talk to sales', 'it-IT');
+
+            $this->assertSame($queued, array_column($client->getPendingPhrases(), 'phrase'), $queued === []
+                ? "TTL $ttl: a due catalog whose refresh failed decides no misses."
+                : "Control, TTL $ttl: a fresh catalog decides misses.");
+        }
+    }
+
     /** cURL's error names the address it failed to reach: `127.0.0.1 port 9` in older libcurl builds, `127.0.0.1:9` in newer ones. */
     private const NAMES_THE_UNREACHABLE_API = '/127\.0\.0\.1(:| port )9\b/';
 

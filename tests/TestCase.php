@@ -7,6 +7,7 @@ use Langsys\Laravel\LangsysServiceProvider;
 use Langsys\Laravel\Tests\Fakes\FakeClient;
 use Langsys\Laravel\Tests\Fakes\RecordingClient;
 use Langsys\SDK\Client;
+use Langsys\SDK\Http\HttpClient;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 
 abstract class TestCase extends OrchestraTestCase
@@ -115,7 +116,7 @@ abstract class TestCase extends OrchestraTestCase
         ]);
 
         foreach ($catalogs as $locale => $catalog) {
-            $client->getCache()->set(self::_catalogKey($locale), $catalog);
+            $client->getCache()->set(self::_catalogKey($locale), self::_heldCatalog($catalog));
         }
 
         $this->offProduction($client);
@@ -126,7 +127,18 @@ abstract class TestCase extends OrchestraTestCase
     /** Moves the shared catalog on, as a later request would find it. */
     protected function seedCatalog(string $locale, array $catalog): void
     {
-        $this->app->make(Client::class)->getCache()->set(self::_catalogKey($locale), $catalog);
+        $this->app->make(Client::class)->getCache()->set(self::_catalogKey($locale), self::_heldCatalog($catalog));
+    }
+
+    /**
+     * A catalog the SDK fetched at `$fetchedAt`, held in the cache the client reads: fresh or due
+     * by the time since then.
+     *
+     * @param array<string, array<string, ?string>> $catalog category => phrase => translation
+     */
+    protected function holdCatalog(Client $client, string $locale, array $catalog, int $fetchedAt): void
+    {
+        $client->getCache()->set(self::_catalogKey($locale), self::_heldCatalog($catalog, $fetchedAt));
     }
 
     /**
@@ -137,6 +149,19 @@ abstract class TestCase extends OrchestraTestCase
      */
     private static function _catalogKey(string $locale): string
     {
-        return 'translations_test-project_' . $locale;
+        return 'catalog_test-project_' . $locale . '_' . HttpClient::CAPABILITIES;
+    }
+
+    /**
+     * The entry the SDK writes for a catalog it fetched: no ETag, so nothing
+     * is revalidated, and by default fetched this second, so the catalog is
+     * fresh and decides misses as a live one does (CACHE-3).
+     *
+     * @param array<string, array<string, ?string>> $catalog
+     * @return array{etag: null, fetched_at: int, catalog: array<string, array<string, ?string>>}
+     */
+    private static function _heldCatalog(array $catalog, ?int $fetchedAt = null): array
+    {
+        return ['etag' => null, 'fetched_at' => $fetchedAt ?? time(), 'catalog' => $catalog];
     }
 }
