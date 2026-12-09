@@ -14,12 +14,14 @@
         "ext-intl": "*",
         "illuminate/contracts": "^10.0 || ^11.0 || ^12.0",
         "illuminate/support": "^10.0 || ^11.0 || ^12.0",
-        "langsys/langsys-php": "^1.3"
+        "langsys/langsys-php": "^2.3.0"
     },
     "require-dev": {
+        "inertiajs/inertia-laravel": "^2.0 || ^3.3",
         "livewire/livewire": "^3.0",
         "orchestra/testbench": "^8.22 || ^9.0 || ^10.0",
-        "phpunit/phpunit": "^10.5 || ^11.0"
+        "phpunit/phpunit": "^10.5 || ^11.0",
+        "spatie/laravel-data": "^4.23"
     },
     "suggest": {
         "livewire/livewire": "Translations inside Livewire components re-resolve on every update through the same middleware",

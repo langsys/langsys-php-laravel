@@ -5,13 +5,16 @@ namespace Langsys\Laravel\Support;
 use Locale;
 
 /**
- * Canonical BCP 47 casing (the JS SDKs' canonicalizeLocale analog):
+ * Canonical BCP 47 casing for Laravel's own locale store:
  * 'es-es' / 'pt_br' → 'es-ES' / 'pt-BR', 'zh-hant-tw' → 'zh-Hant-TW'.
  *
- * The vanilla PHP SDK normalizes locales to lowercase internally
- * (LocaleDetector::normalize), which the Langsys API accepts — but Laravel's
- * app locale and the JS SDKs' initialTranslationsLocale handoff expect the
- * canonical form, so the wrapper canonicalizes at those boundaries.
+ * DetectLocale uses it for the locale it keeps in the session or the cookie,
+ * which a later request reads back as it would any locale, and for
+ * app()->setLocale() where the app's own `lang/` has no spelling of its own for
+ * the locale. Both the PHP and the JS SDK identify a locale by lowercase `xx-yy`
+ * (WIRE-3): the core normalizes every spelling it is handed, and where the
+ * binding hands a locale to another SDK or the wire it writes that form with
+ * LocaleDetector::normalize().
  */
 class LocaleFormatter
 {

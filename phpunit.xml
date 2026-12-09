@@ -5,9 +5,18 @@
          colors="true"
          failOnWarning="true"
          failOnRisky="true">
+    <php>
+        <!-- Tests never call the production API: a client built with no URL of its own reaches a closed local port. -->
+        <env name="LANGSYS_API_URL" value="http://127.0.0.1:9" force="true"/>
+    </php>
+    <!-- The contract tests run against an SDK test clone (CONF-2), and error without one: docs/local-testing.md, "Contract tests". -->
     <testsuites>
-        <testsuite name="Package">
-            <directory>tests</directory>
+        <testsuite name="no-clone">
+            <directory suffix="Test.php">tests</directory>
+            <exclude>tests/Contract</exclude>
+        </testsuite>
+        <testsuite name="clone">
+            <directory suffix="Test.php">tests/Contract</directory>
         </testsuite>
     </testsuites>
     <source>

@@ -3,9 +3,9 @@
 namespace Langsys\Laravel\Http\Middleware;
 
 use Closure;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Langsys\SDK\Client;
-use Langsys\SDK\Exception\LangsysException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -15,13 +15,16 @@ use Symfony\Component\HttpFoundation\Response;
  * instead of the SDK's register_shutdown_function (which then no-ops on an
  * empty queue, and never fires between Octane requests).
  *
- * flushPendingRegistrations() itself silently skips read-only keys and empty
- * queues; failures are swallowed so token registration can never break a
- * response.
+ * When to flush is this middleware's; everything else is the SDK's.
+ * flushPendingRegistrations() returns at once on an empty queue, drops the
+ * queue without a request when this request may not write (REG-1), and records
+ * every failed send in its result rather than throwing — so none of that is
+ * decided again here.
  */
 class FlushPendingRegistrations
 {
-    public function __construct(private readonly Client $client)
+    /** The container, not the Client: a request that built none has nothing queued. */
+    public function __construct(private readonly Container $app)
     {
     }
 
@@ -30,16 +33,12 @@ class FlushPendingRegistrations
         return $next($request);
     }
 
+    /** Runs once the response has been sent, so registration never spends the visitor's latency (SRV-3). */
     public function terminate(Request $request, Response $response): void
     {
-        if (!config('langsys.auto_flush') || !$this->client->hasPendingRegistrations()) {
-            return;
-        }
-
-        try {
-            $this->client->flushPendingRegistrations();
-        } catch (LangsysException) {
-            // Never break the request lifecycle over token registration.
+        // Switched off, the request is Laravel's and nothing of this package's is sent.
+        if ($this->app->resolved(Client::class) && $this->app['config']->get('langsys.enabled')) {
+            $this->app->make(Client::class)->flushPendingRegistrations();
         }
     }
 }

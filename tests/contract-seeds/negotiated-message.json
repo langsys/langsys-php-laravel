@@ -1,0 +1,318 @@
+{
+    "projects": [
+        {
+            "id": "80000300-0001-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#1 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152001|1a421c548ad55910f94666a980a9cab2012e37a9",
+                "device_id": "laravel-negotiated-message-1"
+            }
+        },
+        {
+            "id": "80000300-0002-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#2 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152002|85688e4817a77579601a11a37ad27cb8b724354b",
+                "device_id": "laravel-negotiated-message-2"
+            }
+        },
+        {
+            "id": "80000300-0003-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#3 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152003|8425bdd0901e2be22d63d46afd6662f289ee167d",
+                "device_id": "laravel-negotiated-message-3"
+            }
+        },
+        {
+            "id": "80000300-0004-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#4 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152004|b73b48ccb9d81b2da78fc357dc8bd41f088215a9",
+                "device_id": "laravel-negotiated-message-4"
+            }
+        },
+        {
+            "id": "80000300-0005-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#5 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152005|05f670c0e361acead6f02746702ca756f9e27c18",
+                "device_id": "laravel-negotiated-message-5"
+            }
+        },
+        {
+            "id": "80000300-0006-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#6 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152006|e235ab99bcaf187d55e8b72b9f54940ea07510c0",
+                "device_id": "laravel-negotiated-message-6"
+            }
+        },
+        {
+            "id": "80000300-0007-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#7 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152007|2cfe96330627652cfea2d85a0df67bf04e559f73",
+                "device_id": "laravel-negotiated-message-7"
+            }
+        },
+        {
+            "id": "80000300-0008-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#8 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152008|a9befdb15a54c4b247346b97ff241fe641a27fa6",
+                "device_id": "laravel-negotiated-message-8"
+            }
+        },
+        {
+            "id": "80000300-0009-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#9 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152009|676917679342c14d971be766446ac5fb28158315",
+                "device_id": "laravel-negotiated-message-9"
+            }
+        },
+        {
+            "id": "80000300-000a-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#10 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152010|a29c7ced6ae885cdb7f2d1090e38c574c74d44b2",
+                "device_id": "laravel-negotiated-message-10"
+            }
+        },
+        {
+            "id": "80000300-000b-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#11 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152011|9b6ec118abe756c84a365050836597baf48bc476",
+                "device_id": "laravel-negotiated-message-11"
+            }
+        },
+        {
+            "id": "80000300-000c-4000-8000-000000000000",
+            "title": "laravel negotiated-message errors#12 p1",
+            "target_locales": [
+                "es-es"
+            ],
+            "phrases": [
+                {
+                    "category": "Errors",
+                    "phrase": "The card number field is required.",
+                    "translations": {
+                        "es-es": "El número de tarjeta es obligatorio."
+                    }
+                }
+            ],
+            "user": {
+                "token": "152012|61b82ef01eda114f90ad0a6601f10a20cf7d9d5c",
+                "device_id": "laravel-negotiated-message-12"
+            }
+        }
+    ],
+    "keys": [
+        {
+            "id": "80000301-0001-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-1-write",
+            "type": "write",
+            "project": "80000300-0001-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0002-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-2-write",
+            "type": "write",
+            "project": "80000300-0002-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0003-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-3-write",
+            "type": "write",
+            "project": "80000300-0003-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0004-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-4-write",
+            "type": "write",
+            "project": "80000300-0004-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0005-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-5-write",
+            "type": "write",
+            "project": "80000300-0005-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0006-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-6-write",
+            "type": "write",
+            "project": "80000300-0006-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0007-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-7-write",
+            "type": "write",
+            "project": "80000300-0007-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0008-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-8-write",
+            "type": "write",
+            "project": "80000300-0008-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-0009-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-9-write",
+            "type": "write",
+            "project": "80000300-0009-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-000a-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-10-write",
+            "type": "write",
+            "project": "80000300-000a-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-000b-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-11-write",
+            "type": "write",
+            "project": "80000300-000b-4000-8000-000000000000"
+        },
+        {
+            "id": "80000301-000c-4000-8000-000000000000",
+            "key": "laravel-negotiated-message-12-write",
+            "type": "write",
+            "project": "80000300-000c-4000-8000-000000000000"
+        }
+    ]
+}

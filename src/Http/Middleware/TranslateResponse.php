@@ -3,11 +3,10 @@
 namespace Langsys\Laravel\Http\Middleware;
 
 use Closure;
-use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
+use Langsys\Laravel\Support\ClientState;
 use Langsys\SDK\Client;
-use Langsys\SDK\Exception\LangsysException;
-use Langsys\SDK\Locale\LocaleDetector;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -27,23 +26,24 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * text. Use `translate="no"` on any subtree that is already resolved.
  *
  * The wrapper's boundary: this class decides only WHETHER to call
- * `translatePage()` and WHAT to hand it. It never inspects the HTML. Which
+ * `translatePage()` and WHAT to hand it. It never inspects the HTML, and it
+ * keeps nothing: a translated page is not cached here (BIND-5). Which
  * elements are walked, which attributes are translatable, what `translate="no"`
- * means and how markup is tokenized all belong to langsys/langsys-php.
+ * means, how markup is tokenized and what a failure degrades to all belong to
+ * langsys/langsys-php.
  */
 class TranslateResponse
 {
-    public function __construct(
-        private readonly Client $client,
-        private readonly CacheFactory $cache,
-    ) {
+    /** The container, not the Client: an app with no credentials never builds one (`ClientState`), and its request is Laravel's. */
+    public function __construct(private readonly Container $app)
+    {
     }
 
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
 
-        if (!$this->_shouldTranslate($request, $response)) {
+        if (!$this->_shouldTranslate($request, $response) || !ClientState::buildable($this->app)) {
             return $response;
         }
 
@@ -53,13 +53,23 @@ class TranslateResponse
             return $response;
         }
 
-        $translated = $this->_translate($html, LocaleDetector::normalize(app()->getLocale()));
+        // translatePage() resolves the locale from the client rather than an
+        // argument, and returns the HTML untouched when it is null. Set it
+        // explicitly to the locale this request is served in — the value
+        // LangsysTranslator uses — so this middleware and `@t` never disagree
+        // about which language a page is in, and so it never falls through to
+        // Client::getLocale(), which auto-detects from $_SERVER and can
+        // trigger an HTTP call for the project's base locale.
+        $client = $this->app->make(Client::class);
+        $client->setLocale(ClientState::locale());
 
-        // A null result means the lookup failed or produced nothing usable;
-        // leave the original response untouched rather than blanking a page.
-        if ($translated !== null) {
-            $response->setContent($translated);
-        }
+        // Served as returned. translatePage() never throws and hands back the
+        // source HTML on every degraded path (WIRE-4), so a guard here would be
+        // a second fallback that could only drift from the SDK's own.
+        $response->setContent($client->translatePage(
+            $html,
+            config('langsys.translate_response.category')
+        ));
 
         return $response;
     }
@@ -106,72 +116,5 @@ class TranslateResponse
         $only = config('langsys.translate_response.only', []);
 
         return $only === [] || $request->is(...$only);
-    }
-
-    private function _translate(string $html, string $locale): ?string
-    {
-        $key = $this->_cacheKey($html, $locale);
-
-        if ($key !== null) {
-            $cached = $this->_store()->get($key);
-
-            if (is_string($cached)) {
-                return $cached;
-            }
-        }
-
-        // translatePage() resolves the locale from the client rather than an
-        // argument, and returns the HTML untouched when it is null. Set it
-        // explicitly from the app locale — the same value LangsysTranslator
-        // uses — so this middleware and `@t` can never disagree about which
-        // language a page is in, and so we never fall through to
-        // Client::getLocale(), which auto-detects from $_SERVER and can
-        // trigger an HTTP call for the project's base locale.
-        $this->client->setLocale($locale);
-
-        try {
-            $translated = $this->client->translatePage(
-                $html,
-                config('langsys.translate_response.category')
-            );
-        } catch (LangsysException $e) {
-            // A translation layer must never be the reason a page 500s. Serve
-            // the untranslated response and hand the failure to the app's
-            // reporter.
-            report($e);
-
-            return null;
-        }
-
-        if (!is_string($translated) || $translated === '') {
-            return null;
-        }
-
-        if ($key !== null) {
-            $this->_store()->put($key, $translated, (int) config('langsys.translate_response.cache.ttl', 3600));
-        }
-
-        return $translated;
-    }
-
-    /**
-     * Keyed by the source HTML rather than the route, so a page whose content
-     * varies by user or state can never serve another request's translation.
-     * That also makes the cache useless for most Laravel pages — a CSRF token
-     * or timestamp changes the hash every render — which is why it ships
-     * disabled. Turn it on only for genuinely static, high-traffic HTML.
-     */
-    private function _cacheKey(string $html, string $locale): ?string
-    {
-        if (!config('langsys.translate_response.cache.enabled')) {
-            return null;
-        }
-
-        return config('langsys.cache.prefix', 'langsys:') . 'page:' . $locale . ':' . sha1($html);
-    }
-
-    private function _store()
-    {
-        return $this->cache->store(config('langsys.cache.store'));
     }
 }
