@@ -1,0 +1,372 @@
+<?php
+
+namespace Langsys\Laravel\Tests\Release;
+
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * The workflows that release and announce (spec rules REL-1 and REL-2). A
+ * test of a script passes whatever wraps it, so the wrapping is read here:
+ * what starts each run, the order of its steps, what each step is handed, and
+ * the shell the workflow runs inline, run against a stand-in gh.
+ */
+class ReleaseWorkflowTest extends TestCase
+{
+    private const SECRETS = ['MATTERMOST_BASE_URL', 'MATTERMOST_BOT_TOKEN', 'MATTERMOST_BOT_CHANNEL_ID'];
+
+    /** @var string */
+    private $dir = '';
+
+    protected function tearDown(): void
+    {
+        ScriptRun::removeTree($this->dir);
+    }
+
+    /** A push to main is released; CI runs on its own only for pull requests and by hand. */
+    public function testAPushToMainIsReleasedAndRunsTheCiOnce(): void
+    {
+        $release = $this->workflow('release.yml');
+        $ci = $this->workflow('ci.yml');
+
+        $this->assertSame(['main'], $release['on']['push']['branches']);
+        $this->assertSame(['./.github/workflows/ci.yml'], [$release['jobs']['ci']['uses']]);
+        $this->assertSame("github.event_name == 'push'", $release['jobs']['ci']['if']);
+        $this->assertSame('ci', $release['jobs']['release']['needs']);
+        $this->assertSame("github.event_name == 'push'", $release['jobs']['release']['if']);
+        $this->assertArrayHasKey('workflow_call', $ci['on']);
+        $this->assertArrayHasKey('pull_request', $ci['on']);
+        $this->assertArrayNotHasKey('push', $ci['on'], 'CI would run twice on a merge.');
+    }
+
+    /**
+     * Releases never overlap: each merge's run waits its turn in a queue, so
+     * each is released with its own markers, and a running release is never
+     * cancelled. Only the release job joins the group, so pull requests' runs
+     * never wait in it.
+     */
+    public function testReleasesRunOneAfterTheOther(): void
+    {
+        $release = $this->workflow('release.yml');
+        $job = $release['jobs']['release'];
+
+        $this->assertSame(['group' => 'release', 'queue' => 'max'], $job['concurrency']);
+        $this->assertArrayNotHasKey('concurrency', $release);
+        foreach ($release['jobs'] as $name => $other) {
+            $this->assertTrue($name === 'release' || !isset($other['concurrency']), $name);
+        }
+        $this->assertSame(['contents' => 'write'], $job['permissions']);
+    }
+
+    /** Every job that reads tags checks out the whole history: a shallow clone holds no tags, and a run would count from nothing. */
+    public function testEveryJobThatReadsTagsClonesInFull(): void
+    {
+        $jobs = $this->workflow('release.yml')['jobs'];
+
+        foreach (['release', 'release-dry-run', 'failure-notice'] as $name) {
+            $this->assertSame('actions/checkout@v4', $jobs[$name]['steps'][0]['uses'], $name);
+            $this->assertSame(0, $jobs[$name]['steps'][0]['with']['fetch-depth'], $name);
+        }
+    }
+
+    /**
+     * A failed release is reported from a job that runs only when the tests
+     * or the release failed, with the version once the run knew it, and that
+     * never fails anything itself. The release job hands on the version alone:
+     * no output carries the summary.
+     */
+    public function testAFailedReleaseIsReported(): void
+    {
+        $jobs = $this->workflow('release.yml')['jobs'];
+        $job = $jobs['failure-notice'];
+        $step = $this->scriptStep($job, 'announce-release.sh');
+
+        $this->assertSame(['ci', 'release'], $job['needs']);
+        $this->assertSame("failure() && github.event_name == 'push'", $job['if']);
+        $this->assertSame(['contents' => 'read', 'actions' => 'read'], $job['permissions']);
+        $this->assertTrue($step['continue-on-error']);
+        $this->assertIsInt($step['timeout-minutes']);
+        $expected = [
+            'GH_TOKEN' => '${{ github.token }}',
+            'PACKAGE' => $this->packageName(),
+            'VERSION' => '${{ needs.release.outputs.version }}',
+            'NOTICE' => 'failure',
+        ];
+        foreach (self::SECRETS as $name) {
+            $expected[$name] = "\${{ secrets.$name }}";
+        }
+        $this->assertSameVariables($expected, $step['env']);
+        $this->assertTheAnnouncementReads(array_keys($step['env']));
+        $this->assertSame(['version' => '${{ steps.version.outputs.version }}'], $jobs['release']['outputs']);
+    }
+
+    /**
+     * One run, in order: the version, then the tag and release, which on
+     * Packagist is the publish, then the announcement, each only when the
+     * steps before it succeeded.
+     */
+    public function testTheReleaseJobsStepsComeInOrder(): void
+    {
+        $steps = $this->workflow('release.yml')['jobs']['release']['steps'];
+        $runs = array_map(function ($step) {
+            return trim($step['run'] ?? $step['uses']);
+        }, $steps);
+
+        $this->assertSame('actions/checkout@v4', $runs[0]);
+        $this->assertSame('bash .github/scripts/release-version.sh', $runs[1]);
+        $this->assertStringContainsString('gh release create', $runs[2]);
+        $this->assertSame('bash .github/scripts/announce-release.sh', $runs[3]);
+        $this->assertCount(4, $steps);
+
+        $this->assertSame('version', $steps[1]['id']);
+        $this->assertSame("steps.version.outputs.version != ''", $steps[2]['if']);
+        $this->assertSame("steps.version.outputs.version != '' && steps.version.outputs.notify == 'true'", $steps[3]['if']);
+        foreach ($steps as $step) {
+            $this->assertDoesNotMatchRegularExpression('/always\(\)|failure\(\)|cancelled\(\)/', (string) ($step['if'] ?? ''));
+        }
+        $this->assertSame($steps[1]['env']['NOTES_FILE'], $steps[2]['env']['NOTES_FILE']);
+        $this->assertSame('${{ steps.version.outputs.tag }}', $steps[2]['env']['TAG']);
+    }
+
+    /**
+     * The announcement never fails a release, outlasts the wait for
+     * Packagist, and is handed each secret under the name the script reads.
+     */
+    public function testTheAnnouncementStepNeverFailsTheRelease(): void
+    {
+        $step = $this->workflow('release.yml')['jobs']['release']['steps'][3];
+        preg_match('/\$\{PACKAGIST_WAIT:-(\d+)\}/', $this->script('announce-release.sh'), $wait);
+
+        $this->assertTrue($step['continue-on-error']);
+        $this->assertGreaterThan((int) $wait[1], 60 * (int) $step['timeout-minutes']);
+        $expected = [
+            'GH_TOKEN' => '${{ github.token }}',
+            'PACKAGE' => $this->packageName(),
+            'TAG' => '${{ steps.version.outputs.tag }}',
+        ];
+        foreach (self::SECRETS as $name) {
+            $expected[$name] = "\${{ secrets.$name }}";
+        }
+        $this->assertSameVariables($expected, $step['env']);
+        $this->assertTheAnnouncementReads(array_keys($step['env']));
+    }
+
+    /** A manual run with a tag prints its announcement, handed only whether each secret is set. */
+    public function testAManualRunIsADryRunHandedNoSecret(): void
+    {
+        $release = $this->workflow('release.yml');
+        $job = $release['jobs']['announce-dry-run'];
+        $step = $this->scriptStep($job, 'announce-release.sh');
+        preg_match('/\$\{PACKAGIST_WAIT:-(\d+)\}/', $this->script('announce-release.sh'), $wait);
+
+        $this->assertTrue($release['on']['workflow_dispatch']['inputs']['tag']['required']);
+        $this->assertSame("github.event_name == 'workflow_dispatch'", $job['if']);
+        $this->assertArrayNotHasKey('continue-on-error', $job);
+        $this->assertArrayNotHasKey('continue-on-error', $step);
+        $this->assertGreaterThan((int) $wait[1], 60 * (int) $step['timeout-minutes']);
+        $this->assertSameVariables($this->secretsSet() + [
+            'GH_TOKEN' => '${{ github.token }}',
+            'PACKAGE' => $this->packageName(),
+            'TAG' => '${{ inputs.tag }}',
+            'DRY_RUN' => 'true',
+        ], $step['env']);
+        $this->assertTheAnnouncementReads(array_keys($step['env']));
+    }
+
+    /** CI runs the announcement's dry run against the latest release, handed no secret, and fails when it fails. */
+    public function testCiRunsTheAnnouncementsDryRun(): void
+    {
+        $job = $this->workflow('ci.yml')['jobs']['announce-dry-run'];
+        $step = $this->scriptStep($job, 'announce-release.sh');
+
+        $this->assertArrayNotHasKey('if', $job);
+        $this->assertArrayNotHasKey('if', $step);
+        $this->assertArrayNotHasKey('continue-on-error', $job);
+        $this->assertArrayNotHasKey('continue-on-error', $step);
+        $this->assertIsInt($step['timeout-minutes']);
+        $this->assertSameVariables($this->secretsSet() + [
+            'GH_TOKEN' => '${{ github.token }}',
+            'PACKAGE' => $this->packageName(),
+            'DRY_RUN' => 'true',
+            'PACKAGIST_WAIT' => '0',
+        ], $step['env']);
+        $this->assertTheAnnouncementReads(array_keys($step['env']));
+    }
+
+    /** A pull request prints what merging it would release, from its description as the script reads it. */
+    public function testAPullRequestPrintsWhatMergingReleases(): void
+    {
+        $release = $this->workflow('release.yml');
+        $job = $release['jobs']['release-dry-run'];
+        $step = $this->scriptStep($job, 'release-version.sh');
+
+        $this->assertSame(['main'], $release['on']['pull_request']['branches']);
+        $this->assertContains('edited', $release['on']['pull_request']['types'], 'A marker added to the description would show nothing.');
+        $this->assertSame("github.event_name == 'pull_request'", $job['if']);
+        $this->assertSame(0, $job['steps'][0]['with']['fetch-depth']);
+        $this->assertSame('true', $step['env']['DRY_RUN']);
+        $this->assertArrayNotHasKey('permissions', $job);
+    }
+
+    /**
+     * The notes, and the messages they come from, never pass through a
+     * workflow, where an expression would paste them into a step's
+     * environment or its shell: the scripts read the release, the commits, the
+     * description and the push's before from git and from files. The only
+     * part of the event a workflow names is its name, so toJSON(github.event)
+     * is refused as well.
+     */
+    public function testNoExpressionHandsTheNotesOrTheirMessagesToAStep(): void
+    {
+        foreach (glob(ScriptRun::root() . '/.github/workflows/*.yml') as $file) {
+            $this->assertDoesNotMatchRegularExpression(
+                '/github\.event(?!_name\b)|\.body\b|\.message\b/',
+                file_get_contents($file),
+                basename($file)
+            );
+        }
+    }
+
+    /** A manual run prints dry runs only, never a release. */
+    public function testAManualRunReleasesNothing(): void
+    {
+        $jobs = $this->workflow('release.yml')['jobs'];
+
+        foreach (['ci', 'release', 'failure-notice'] as $name) {
+            $this->assertStringContainsString("github.event_name == 'push'", $jobs[$name]['if'], $name);
+        }
+    }
+
+    /** Only the release workflow publishes: nothing else runs on a release or a tag. */
+    public function testNoOtherWorkflowPublishes(): void
+    {
+        foreach (glob(ScriptRun::root() . '/.github/workflows/*.yml') as $file) {
+            $on = $this->workflow(basename($file))['on'];
+            $this->assertArrayNotHasKey('release', $on, basename($file));
+            $this->assertArrayNotHasKey('tags', $on['push'] ?? [], basename($file));
+        }
+    }
+
+    /**
+     * The tag and release are made once: a re-run of a released commit
+     * leaves its release alone, and makes one only where the tag has none.
+     */
+    public function testTheTagAndReleaseAreMadeOnlyIfMissing(): void
+    {
+        $step = $this->workflow('release.yml')['jobs']['release']['steps'][2];
+
+        $run = $this->runInline($step['run'], ['TAG' => 'v2.0.0', 'NOTES_FILE' => '/tmp/notes.md', 'GITHUB_SHA' => 'abc123'], 'missing');
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame(['release view v2.0.0', 'release create v2.0.0 --target abc123 --title v2.0.0 --notes-file /tmp/notes.md'], $run['gh']);
+
+        $run = $this->runInline($step['run'], ['TAG' => 'v2.0.0', 'NOTES_FILE' => '/tmp/notes.md', 'GITHUB_SHA' => 'abc123'], 'exists');
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame(['release view v2.0.0'], $run['gh']);
+        $this->assertStringContainsString('v2.0.0 already has its release', $run['output']);
+    }
+
+    // ------------------------------------------------------------------
+
+    private function workflow(string $name): array
+    {
+        return Yaml::parse(file_get_contents(ScriptRun::root() . '/.github/workflows/' . $name));
+    }
+
+    private function script(string $name): string
+    {
+        return file_get_contents(ScriptRun::root() . '/.github/scripts/' . $name);
+    }
+
+    private function packageName(): string
+    {
+        return json_decode(file_get_contents(ScriptRun::root() . '/composer.json'), true)['name'];
+    }
+
+    /** What a dry run is handed for each secret. */
+    private function secretsSet(): array
+    {
+        $set = [];
+        foreach (self::SECRETS as $name) {
+            $set['HAS_' . $name] = "\${{ secrets.$name != '' }}";
+        }
+
+        return $set;
+    }
+
+    private function assertSameVariables(array $expected, array $actual): void
+    {
+        ksort($expected);
+        ksort($actual);
+        $this->assertSame($expected, $actual);
+    }
+
+    /**
+     * Each variable is read by the announcement script: directly, through the
+     * loop over the secrets' names for HAS_*, or, for GH_TOKEN, by the gh it
+     * runs.
+     */
+    private function assertTheAnnouncementReads(array $names): void
+    {
+        $code = preg_replace('/^\s*#.*$/m', '', $this->script('announce-release.sh'));
+        foreach ($names as $name) {
+            if ($name === 'GH_TOKEN') {
+                $this->assertMatchesRegularExpression('/^\s*(if ! )?gh api /m', $code, 'Nothing reads GH_TOKEN.');
+            } elseif (strpos($name, 'HAS_') === 0) {
+                $this->assertStringContainsString('has="HAS_$name"', $code, "Nothing reads $name.");
+                $this->assertMatchesRegularExpression('/^for name in .*\b' . substr($name, 4) . '\b/m', $code, "Nothing reads $name.");
+            } else {
+                $this->assertMatchesRegularExpression('/\$\{?!?' . $name . '\b/', $code, "The script never reads $name.");
+            }
+        }
+    }
+
+    /** The one step of a job that runs the given script. */
+    private function scriptStep(array $job, string $script): array
+    {
+        $steps = array_values(array_filter($job['steps'], function ($step) use ($script) {
+            return isset($step['run']) && trim($step['run']) === 'bash .github/scripts/' . $script;
+        }));
+        $this->assertCount(1, $steps);
+
+        return $steps[0];
+    }
+
+    /**
+     * Run a step's inline shell as Actions does (bash -e), against a gh that
+     * records its arguments: `release view` succeeds when $state is
+     * "exists".
+     *
+     * @return array{exit: int, output: string, gh: string[]}
+     */
+    private function runInline(string $shell, array $env, string $state): array
+    {
+        ScriptRun::requireTools('bash');
+        $this->dir = $this->dir ?: sys_get_temp_dir() . '/langsys-laravel-workflow-' . getmypid() . '-' . mt_rand();
+        @mkdir($this->dir . '/bin', 0777, true);
+        @unlink($this->dir . '/gh.log');
+        file_put_contents($this->dir . '/bin/gh', implode("\n", [
+            '#!/bin/sh',
+            'echo "$*" >> "$GH_LOG"',
+            'case "$1 $2" in',
+            '    "release view") [ "$GH_STATE" = exists ] || { echo "release not found" >&2; exit 1; } ;;',
+            'esac',
+            '',
+        ]));
+        chmod($this->dir . '/bin/gh', 0755);
+        file_put_contents($this->dir . '/step.sh', $shell);
+
+        $process = proc_open(
+            ['bash', '-e', $this->dir . '/step.sh'],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+            $this->dir,
+            $env + ['PATH' => $this->dir . '/bin:' . getenv('PATH'), 'GH_LOG' => $this->dir . '/gh.log', 'GH_STATE' => $state]
+        );
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $exit = proc_close($process);
+        $gh = is_file($this->dir . '/gh.log') ? file($this->dir . '/gh.log', FILE_IGNORE_NEW_LINES) : [];
+
+        return ['exit' => $exit, 'output' => $output, 'gh' => $gh];
+    }
+}

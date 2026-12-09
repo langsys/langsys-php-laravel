@@ -13,7 +13,16 @@ This branch is graded on `langsys/langsys-php` `v2.3.0` (`0347340`), which `comp
 
 - **Moving lines between key groups is the core's.** `previous_categories` and `messages_previous_category` are Client options the core applies when it renders and when it plans a sync, so the binding only hands config over (decided with langsys-php 2026-11-09, so render and sync read one copy). Pages and content blocks take no map: their category comes from the call or the markup.
 - **CI installs the core from Packagist**, the newest tag `^2.3.0` resolves to, and runs the `no-clone` suite: the clone suite needs an SDK test clone, which CI has none of.
-- **At publication**, the constraint is a tagged core and the local path repository (below) goes. The operator publishes every SDK at once, after all of them are green.
+- **The constraint names a tagged core.** The local path repository (below) never reaches a commit.
+
+### Decided: every merge to main is a release (REL-1, REL-2)
+
+`.github/workflows/release.yml` releases each push to `main` once CI passes on it: the version from the highest `vX.Y.Z` tag and the Langsys API's markers, the tag and GitHub release (on Packagist, the publish), then the announcement in Langsys Logs. The markers go on the last line of the pull request's description, which the repository's merge settings carry into the merge commit: merge commits only, titled and written as the pull request (`PR_TITLE`, `PR_BODY`), squash and rebase merging off. A release that fails is reported in Langsys Logs too, unless its merge carried `[bump:none]`.
+
+- **One script per decision, both run in tests.** `.github/scripts/release-version.sh` reads the markers as `deploy-server.sh` does; `.github/scripts/announce-release.sh` posts the announcement and the failure notice, after langsys-php's announcement script. `tests/Release` runs both against git histories and stand-ins for gh, Packagist and Mattermost, and reads the workflows.
+- **Holding a release is a marker.** `[bump:none]` merges without releasing, and the next release takes in everything since the last tag. Every SDK can merge that way until the fleet is ready, then each releases with its own `[version:X.Y.Z]`.
+- **The first release names its version.** `v1.0.0` is the last tag and `main` holds 2.0's breaking changes, so the push that adds the workflow must carry `[version:2.0.0]` or `[bump:none]` on its HEAD, and the script fails it otherwise. It is the push whose event's `before`, main before it, holds no release workflow, whether a merge or a direct push of several commits. After a `[bump:none]` adoption, every merge up to the one that says `[version:2.0.0]` carries `[bump:none]` too: an unmarked one is a patch of `v1.0.0`, which every app on `^1.0` would install.
+- **The GitHub releases are the changelog.** `CHANGELOG.md` keeps 2.0.0 and earlier. No file in the package names its version: Packagist reads it from the tag.
 
 ### Decided: the contract tests run on the SDK test clone
 

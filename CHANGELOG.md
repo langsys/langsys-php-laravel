@@ -1,15 +1,17 @@
 # Changelog
 
-All notable changes to `langsys/langsys-php-laravel` are documented here.
+All notable changes to `langsys/langsys-php-laravel` up to 2.0.0 are documented here. Each later
+version's notes are its [GitHub release](https://github.com/langsys/langsys-php-laravel/releases),
+written from the pull request that released it.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.0.0
 
-### ⚠️ Release gate
+### ⚠️ Requirements
 
-- **Requires `langsys/langsys-php` 2.3.0 or later** (`^2.3.0`, tagged `v2.3.0`, `0347340`). This release calls `Client::resetRequestState()`, `resolveRequestLocale()`, `resolve()`, `translateRich()`, `markResolved()`, `useMissFallback()`, `planSync()`, the value-set declarations, the rule-object and app-message templates, the offline planner, the server-message API, the snapshot seam, the `require_credentials` option and the reference reads (`getCurrencies()` and its siblings), and relies on `translate()` and `translatePage()` never throwing, and on a client built without credentials rendering the source — none of which v1.3.1 has — and moving lines between key groups and renaming the messages category (MOVE, spec 8.7.1) need 2.2.0's `previous_categories` and `messages_previous_category` options, and a keyless dry run planning the messages category's move needs 2.2.1's offline options, and revalidating a held catalog (CACHE-3) needs 2.3.0's catalog entry. Nothing publishes before every SDK is green on the current spec, and then everything publishes at once.
+- **Requires `langsys/langsys-php` 2.3.0 or later** (`^2.3.0`, tagged `v2.3.0`, `0347340`). This release calls `Client::resetRequestState()`, `resolveRequestLocale()`, `resolve()`, `translateRich()`, `markResolved()`, `useMissFallback()`, `planSync()`, the value-set declarations, the rule-object and app-message templates, the offline planner, the server-message API, the snapshot seam, the `require_credentials` option and the reference reads (`getCurrencies()` and its siblings), and relies on `translate()` and `translatePage()` never throwing, and on a client built without credentials rendering the source — none of which v1.3.1 has — and moving lines between key groups and renaming the messages category (MOVE, spec 8.7.1) need 2.2.0's `previous_categories` and `messages_previous_category` options, and a keyless dry run planning the messages category's move needs 2.2.1's offline options, and revalidating a held catalog (CACHE-3) needs 2.3.0's catalog entry.
 
 ### Changed — breaking
 

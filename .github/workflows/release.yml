@@ -1,0 +1,185 @@
+name: release
+
+# Every merge to main is released once the tests pass on it (spec rule REL-2):
+# its version, its tag and GitHub release, which on Packagist is the publish,
+# and then its announcement in Langsys Logs (REL-1). A release that fails is
+# reported there too. The markers are the Langsys API's, on a line of their
+# own at the end of the pull request's description:
+#
+#   [bump:major] [bump:minor] [bump:patch]  the version from the last vX.Y.Z
+#                                           tag; a patch when none is given
+#   [version:X.Y.Z]                         exactly that version
+#   [bump:none]                             merge without releasing
+#   [deploy_summary]                        the description is the release's
+#                                           notes, rather than the commits'
+#                                           subjects
+#   [skip changelog]                        on a commit: leave it out of them
+#   [skip notification] / [notify]          whether Langsys Logs hears of the
+#                                           release
+#
+# On a pull request it prints what merging it would release, publishing
+# nothing. A manual run with a version tag prints that version's
+# announcement without posting it; a manual run never releases.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version's tag, as v2.0.0, whose announcement to print
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The repository's CI, run once per merge: ci.yml runs on its own only for
+  # pull requests.
+  ci:
+    name: Tests
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  release:
+    name: Release
+    if: github.event_name == 'push'
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One release at a time, each counting from the tag the one before it
+    # pushed. Waiting jobs queue in the order they started waiting, so none
+    # is dropped. A job waits only once its tests pass, so a later merge can
+    # be released first; the earlier merge's run then finds its changes
+    # released and releases nothing.
+    concurrency:
+      group: release
+      queue: max
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      # The version counts from the repository's tags, which only a full
+      # clone holds.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        env:
+          NOTES_FILE: ${{ runner.temp }}/notes.md
+        run: bash .github/scripts/release-version.sh
+
+      # The tag and the release are made only once: a re-run of a released
+      # commit makes the release only if the tag has none. GitHub starts no
+      # workflow for what this token makes, so the announcement is a step of
+      # this run, never a workflow of its own.
+      - name: Tag and release
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NOTES_FILE: ${{ runner.temp }}/notes.md
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already has its release"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$NOTES_FILE"
+          fi
+
+      # Packagist can take minutes to list the version, so the step waits up
+      # to ten, and its own limit ends only what hangs past every read's
+      # timeout. The announcement is a courtesy: it never fails the release.
+      - name: Announce the release in Langsys Logs
+        if: steps.version.outputs.version != '' && steps.version.outputs.notify == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          MATTERMOST_BASE_URL: ${{ secrets.MATTERMOST_BASE_URL }}
+          MATTERMOST_BOT_TOKEN: ${{ secrets.MATTERMOST_BOT_TOKEN }}
+          MATTERMOST_BOT_CHANNEL_ID: ${{ secrets.MATTERMOST_BOT_CHANNEL_ID }}
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: langsys/langsys-php-laravel
+          TAG: ${{ steps.version.outputs.tag }}
+        run: bash .github/scripts/announce-release.sh
+
+  # A release that failed, from its tests to its GitHub release, is reported
+  # in Langsys Logs whatever HEAD's markers say, unless the merge carried
+  # [bump:none] and released nothing.
+  failure-notice:
+    name: Failure notice
+    needs: [ci, release]
+    if: failure() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      # Whether HEAD carries a version tag decides whether it withheld its
+      # release, and only a full clone holds the tags.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tell Langsys Logs the release failed
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          MATTERMOST_BASE_URL: ${{ secrets.MATTERMOST_BASE_URL }}
+          MATTERMOST_BOT_TOKEN: ${{ secrets.MATTERMOST_BOT_TOKEN }}
+          MATTERMOST_BOT_CHANNEL_ID: ${{ secrets.MATTERMOST_BOT_CHANNEL_ID }}
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: langsys/langsys-php-laravel
+          VERSION: ${{ needs.release.outputs.version }}
+          NOTICE: failure
+        run: bash .github/scripts/announce-release.sh
+
+  # What merging the pull request would release, from its description as it
+  # stands, so a wrong marker shows before the merge.
+  release-dry-run:
+    name: Release (dry run)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      # The version counts from the repository's tags, which only a full
+      # clone holds; GitHub checks out the merge it built for the pull
+      # request, with the branch's commits as merging would bring them.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Print what merging releases
+        env:
+          NOTES_FILE: ${{ runner.temp }}/notes.md
+          DRY_RUN: 'true'
+        run: bash .github/scripts/release-version.sh
+
+  announce-dry-run:
+    name: Announcement (dry run)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Handed only whether each secret is set, never a value. It waits up to
+      # ten minutes for Packagist to list the version.
+      - name: Print the version's announcement
+        timeout-minutes: 15
+        env:
+          HAS_MATTERMOST_BASE_URL: ${{ secrets.MATTERMOST_BASE_URL != '' }}
+          HAS_MATTERMOST_BOT_TOKEN: ${{ secrets.MATTERMOST_BOT_TOKEN != '' }}
+          HAS_MATTERMOST_BOT_CHANNEL_ID: ${{ secrets.MATTERMOST_BOT_CHANNEL_ID != '' }}
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: langsys/langsys-php-laravel
+          TAG: ${{ inputs.tag }}
+          DRY_RUN: 'true'
+        run: bash .github/scripts/announce-release.sh
