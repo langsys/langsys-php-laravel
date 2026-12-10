@@ -245,9 +245,26 @@ class ReleaseWorkflowTest extends TestCase
     public function testNoOtherWorkflowPublishes(): void
     {
         foreach (glob(ScriptRun::root() . '/.github/workflows/*.yml') as $file) {
-            $on = $this->workflow(basename($file))['on'];
-            $this->assertArrayNotHasKey('release', $on, basename($file));
-            $this->assertArrayNotHasKey('tags', $on['push'] ?? [], basename($file));
+            $this->assertFalse($this->publishes($this->workflow(basename($file))['on']), basename($file));
+        }
+    }
+
+    /** The check above reads a workflow's events however its `on:` is written. */
+    public function testAWorkflowThatPublishesIsFoundWhicheverWayItsTriggersAreWritten(): void
+    {
+        $cases = [
+            'release' => true,
+            '[push, release]' => true,
+            '{release: {types: [published]}}' => true,
+            '{release: }' => true,
+            '{push: {tags: [v*]}}' => true,
+            'push' => false,
+            '[push, pull_request]' => false,
+            '{push: {branches: [main]}}' => false,
+        ];
+
+        foreach ($cases as $on => $publishes) {
+            $this->assertSame($publishes, $this->publishes(Yaml::parse("on: $on")['on']), "on: $on");
         }
     }
 
@@ -274,6 +291,18 @@ class ReleaseWorkflowTest extends TestCase
     private function workflow(string $name): array
     {
         return Yaml::parse(file_get_contents(ScriptRun::root() . '/.github/workflows/' . $name));
+    }
+
+    /**
+     * Whether a workflow's `on:` starts it on a release or on a pushed tag.
+     * GitHub takes the events as one name, a list of names, or a map of each
+     * name to its filters.
+     */
+    private function publishes($on): bool
+    {
+        $events = is_array($on) && !array_is_list($on) ? $on : array_fill_keys((array) $on, null);
+
+        return array_key_exists('release', $events) || isset($events['push']['tags']);
     }
 
     private function script(string $name): string

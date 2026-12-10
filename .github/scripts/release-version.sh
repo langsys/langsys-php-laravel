@@ -148,12 +148,12 @@ else
     if [ -z "$last" ]; then
         case "$head_marker" in
             none|explicit:*) ;;
-            *) fail "No version is tagged yet, so until the first release every push names its version on its HEAD's last line: [version:X.Y.Z], or [bump:none] to release nothing yet" ;;
+            *) fail "No version is tagged yet, so until the first release every push names its version in its HEAD's own message, on a line of nothing but markers: [version:X.Y.Z], or [bump:none] to release nothing yet" ;;
         esac
     elif ! git cat-file -e "v$last^{commit}:$RELEASE_ON_MERGE" 2> /dev/null; then
         case "$head_marker" in
             none|explicit:*) ;;
-            *) fail "v$last was not released on a merge, so until this workflow's first release every push names its version on its HEAD's last line: [version:X.Y.Z] for the version main's changes since v$last need, or [bump:none] to release nothing yet" ;;
+            *) fail "v$last was not released on a merge, so until this workflow's first release every push names its version in its HEAD's own message, on a line of nothing but markers: [version:X.Y.Z] for the version main's changes since v$last need, or [bump:none] to release nothing yet" ;;
         esac
     fi
 

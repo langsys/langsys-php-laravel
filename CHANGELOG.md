@@ -1,8 +1,8 @@
 # Changelog
 
 All notable changes to `langsys/langsys-php-laravel` up to 2.0.0 are documented here. Each later
-version's notes are its [GitHub release](https://github.com/langsys/langsys-php-laravel/releases),
-written from the pull request that released it.
+version's notes are its [GitHub release](https://github.com/langsys/langsys-php-laravel/releases):
+the description of the pull request that released it, or else the subjects of its commits.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
