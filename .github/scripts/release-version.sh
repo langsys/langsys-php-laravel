@@ -13,17 +13,16 @@
 #   DRY_RUN          "true" on a pull request: HEAD is the merge GitHub built
 #                    for it, and the pull request's description, read from
 #                    the event file, is read as the merge's body
-#   GITHUB_EVENT_PATH  the event file: the push's, whose before is main
-#                    before the push, or for a dry run the pull request's
-#   RELEASE_WORKFLOW   the release workflow's path, for the adoption check
-#                    (.github/workflows/release.yml)
+#   GITHUB_EVENT_PATH  the pull request's event file, for a dry run
+#   RELEASE_ON_MERGE   a file only release on merge has, read at the last
+#                    version's commit (.github/scripts/release-version.sh)
 #
 # It changes nothing: the workflow tags, releases and announces from what it
 # writes. A version that cannot be released fails the run, before anything is
 # published.
 set -u -o pipefail
 DRY_RUN=${DRY_RUN:-false}
-RELEASE_WORKFLOW=${RELEASE_WORKFLOW:-.github/workflows/release.yml}
+RELEASE_ON_MERGE=${RELEASE_ON_MERGE:-.github/scripts/release-version.sh}
 . "$(dirname "${BASH_SOURCE[0]}")/release-markers.sh"
 
 fail() {
@@ -50,23 +49,17 @@ releases_nothing() {
     exit 0
 }
 
-# HEAD's message, and main before the push. A pull request's merge is not
-# made yet: GitHub merges with the description as the body, so the dry run
-# reads the description from the event file as that body, never through an
-# expression, and main before it is the first parent of the merge GitHub
-# built. A push's event names main before it, as before, which a re-run
-# keeps; for a merge that is HEAD's first parent, and for a direct push of
-# several commits the commit before the first of them.
-[ -n "${GITHUB_EVENT_PATH:-}" ] || fail "GITHUB_EVENT_PATH is not set"
+# HEAD's message. A pull request's merge is not made yet: GitHub merges with
+# the description as the body, so the dry run reads the description from the
+# event file as that body, never through an expression.
 if [ "$DRY_RUN" = "true" ]; then
+    [ -n "${GITHUB_EVENT_PATH:-}" ] || fail "GITHUB_EVENT_PATH is not set"
     head_body=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH") \
         || fail "The pull request's description could not be read"
     head_message="Merge pull request"$'\n\n'"$head_body"
-    before=$(git rev-parse -q --verify "$head^1^{commit}") || before=""
 else
     head_message=$(git log -1 --format=%B "$head")
     head_body=$(git log -1 --format=%b "$head")
-    before=$(jq -r '.before // ""' "$GITHUB_EVENT_PATH") || fail "The push event could not be read"
 fi
 head_body=${head_body//$'\r'/}
 head_directives=$(printf '%s\n' "$head_message" | directive_lines)
@@ -135,32 +128,32 @@ else
         marker=$(printf '%s\n' "$range_directives" | bump_marker)
     fi
 
-    # A run that waited behind a later merge's, or a re-run of an old merge's
-    # run, finds the last version on a commit HEAD does not reach. If that
-    # commit descends from HEAD, HEAD's changes went out in that release.
+    # A re-run of an old merge's run, or a run GitHub started out of turn,
+    # finds the last version on a commit HEAD does not reach. If that commit
+    # descends from HEAD, HEAD's changes went out in that release.
     if [ -n "$last" ] && ! git merge-base --is-ancestor "v$last" "$head"; then
         git merge-base --is-ancestor "$head" "v$last" \
             || fail "v$last, the last version, is on a commit this one does not reach and that does not descend from it, so releasing this one would publish other code under a newer version"
         releases_nothing "v$last already holds this commit's changes: nothing is released"
     fi
 
-    # The first version is chosen, never computed. The push that adds this
-    # workflow, whose main before it held none, lands on a main that may hold
-    # changes past the last tag, so its HEAD names what it releases too,
-    # whether it is a merge or a direct push of several commits: HEAD's own
-    # markers, never an earlier commit's, say what the push releases. A main
-    # before it that git does not hold, as the zeros a push that made main
-    # names, is read as one without the workflow; an empty one too, which
-    # git would read as the index, where the workflow always is.
+    # Until the last version was released by this workflow, every push names
+    # what it releases on HEAD, its own markers and never an earlier
+    # commit's: main may hold changes past the last tag, which a computed
+    # version would hand to every app on the old major, and the push that
+    # adds the workflow is not the only one that reaches them, since its run
+    # may fail or it may hold with [bump:none]. A repository with no version
+    # tag is held the same way, so its first version is chosen, never
+    # computed.
     if [ -z "$last" ]; then
-        case "$marker" in
-            none|explicit:*) ;;
-            *) fail "No version is tagged yet, so the first release names its version on its description's last line: [version:X.Y.Z], or [bump:none] to release nothing yet" ;;
-        esac
-    elif [ -z "$before" ] || ! git cat-file -e "$before:$RELEASE_WORKFLOW" 2> /dev/null; then
         case "$head_marker" in
             none|explicit:*) ;;
-            *) fail "This push adds the release workflow to main, so its HEAD's last line says what it releases: [bump:none] to release nothing yet, or [version:X.Y.Z] for the version main's changes since v$last need" ;;
+            *) fail "No version is tagged yet, so until the first release every push names its version on its HEAD's last line: [version:X.Y.Z], or [bump:none] to release nothing yet" ;;
+        esac
+    elif ! git cat-file -e "v$last^{commit}:$RELEASE_ON_MERGE" 2> /dev/null; then
+        case "$head_marker" in
+            none|explicit:*) ;;
+            *) fail "v$last was not released on a merge, so until this workflow's first release every push names its version on its HEAD's last line: [version:X.Y.Z] for the version main's changes since v$last need, or [bump:none] to release nothing yet" ;;
         esac
     fi
 

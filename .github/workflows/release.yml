@@ -36,6 +36,15 @@ on:
 permissions:
   contents: read
 
+# Pushes to main release one at a time, in the order they reached main: the
+# whole run waits in one queue, its tests included, so each merge is released
+# by its own run, with its own markers, counting from the tag the run before
+# it pushed. Waiting runs are never cancelled, and up to 100 wait. A pull
+# request's or a manual run's group is its own id, so it never waits there.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'release' || github.run_id }}
+  queue: max
+
 jobs:
   # The repository's CI, run once per merge: ci.yml runs on its own only for
   # pull requests.
@@ -52,14 +61,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # One release at a time, each counting from the tag the one before it
-    # pushed. Waiting jobs queue in the order they started waiting, so none
-    # is dropped. A job waits only once its tests pass, so a later merge can
-    # be released first; the earlier merge's run then finds its changes
-    # released and releases nothing.
-    concurrency:
-      group: release
-      queue: max
     outputs:
       version: ${{ steps.version.outputs.version }}
 

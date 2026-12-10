@@ -14,7 +14,8 @@ use PHPUnit\Framework\TestCase;
  */
 class ReleaseVersionTest extends TestCase
 {
-    private const WORKFLOW = '.github/workflows/release.yml';
+    /** A file only release on merge has: the script that reads the markers. */
+    private const RELEASE_ON_MERGE = '.github/scripts/release-version.sh';
 
     /** @var string */
     private $dir = '';
@@ -22,8 +23,6 @@ class ReleaseVersionTest extends TestCase
     private $repo = '';
     /** @var int */
     private $clock = 1700000000;
-    /** @var string|null main before the push, as its event names it; null for HEAD's first parent */
-    private $before;
 
     protected function setUp(): void
     {
@@ -238,11 +237,17 @@ class ReleaseVersionTest extends TestCase
         $this->history(['Start', "Hold\n\n[bump:none]"]);
         $this->assertSame('', $this->versionOf()['outputs']['version']);
 
-        foreach (['Fix', "Fix\n\n[bump:minor]"] as $message) {
-            $this->history(['Start', $message]);
+        $histories = [
+            'no marker' => ['Start', 'Fix'],
+            'a bump' => ['Start', "Fix\n\n[bump:minor]"],
+            'a version on an earlier commit only' => ['Start', "Ready\n\n[version:0.1.0]", 'Fix'],
+        ];
+        foreach ($histories as $case => $steps) {
+            $this->history($steps);
             $run = $this->versionOf();
-            $this->assertSame(1, $run['exit'], $run['output']);
-            $this->assertStringContainsString('::error::No version is tagged yet, so the first release names its version', $run['output']);
+            $this->assertSame(1, $run['exit'], "$case\n" . $run['output']);
+            $this->assertStringContainsString('::error::No version is tagged yet, so until the first release every push names its version', $run['output'], $case);
+            $this->assertSame([], $run['outputs'], $case);
         }
     }
 
@@ -365,55 +370,47 @@ class ReleaseVersionTest extends TestCase
     }
 
     /**
-     * The push that adds the release workflow names what it releases: main
-     * may hold changes past the last tag, which a computed patch would hand
-     * to every app on the old major. Main before the push is the push event's
-     * before, so a direct push of several commits, whose HEAD's first parent
-     * already holds the workflow, is held to the same.
+     * Until the last version was released on a merge, every push names what it
+     * releases on its HEAD: main may hold changes past the last tag, which a
+     * computed version would hand to every app on the old major, and the push
+     * that adds the workflow is not the only one that reaches them. The last
+     * version's commit tells, by the script only release on merge has.
      */
-    public function testThePushThatAddsTheWorkflowNamesWhatItReleases(): void
+    public function testUntilTheWorkflowsFirstReleaseEveryPushNamesItsVersion(): void
     {
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', 'add-workflow Add the release workflow']);
-        $run = $this->versionOf();
-        $this->assertSame(1, $run['exit'], $run['output']);
-        $this->assertStringContainsString('::error::This push adds the release workflow to main', $run['output']);
-        $this->assertSame([], $run['outputs']);
-
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', 'before', 'add-workflow Add the release workflow', 'Fix the workflow']);
-        $run = $this->versionOf();
-        $this->assertSame(1, $run['exit'], $run['output']);
-        $this->assertStringContainsString('::error::This push adds the release workflow to main', $run['output']);
-
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', 'before', 'add-workflow Add the release workflow', "Fix the workflow\n\n[version:2.0.0]"]);
-        $this->assertReleases('2.0.0', null, 'A direct push names its version on its HEAD.');
-
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', 'before', "add-workflow Add the release workflow\n\n[version:2.0.0]", 'Fix the workflow']);
-        $run = $this->versionOf();
-        $this->assertSame(1, $run['exit'], "A version on an earlier commit of the push is not on its HEAD.\n" . $run['output']);
-        $this->assertStringContainsString('::error::This push adds the release workflow to main', $run['output']);
-
-        foreach (['a push that made main' => str_repeat('0', 40), 'an event naming none' => '', 'a commit git does not hold' => str_repeat('ab', 20)] as $case => $before) {
-            $this->history(['Start', 'tag v1.0.0', "before $before", 'Fix']);
+        $held = [
+            'the push that adds the workflow' => ['Start', 'tag v1.0.0', 'Breaking change', 'add-workflow Add release on merge'],
+            'a direct push of several commits' => ['Start', 'tag v1.0.0', 'Breaking change', 'add-workflow Add release on merge', 'Fix the workflow'],
+            'a bump after the adoption\'s own run failed' => ['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add release on merge\n\n[version:2.0.0]", "Next\n\n[bump:minor]"],
+            'a merge after a held adoption' => ['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add release on merge\n\n[bump:none]", 'Next'],
+            'a version on an earlier commit only' => ['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add release on merge\n\n[version:2.0.0]", 'Fix the workflow'],
+            'a bump, which names no version' => ['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add release on merge\n\n[bump:major]"],
+            'a release workflow of the same name at the last tag' => ['with .github/workflows/release.yml Start', 'tag v1.0.0', 'add-workflow Add release on merge'],
+            'a publish workflow at the last tag' => ['with .github/workflows/publish.yml Start', 'tag v1.0.0', 'add-workflow Add release on merge'],
+        ];
+        foreach ($held as $case => $steps) {
+            $this->history($steps);
             $run = $this->versionOf();
             $this->assertSame(1, $run['exit'], "$case\n" . $run['output']);
-            $this->assertStringContainsString('::error::This push adds the release workflow to main', $run['output'], $case);
+            $this->assertStringContainsString('::error::v1.0.0 was not released on a merge, so until this workflow\'s first release every push names its version', $run['output'], $case);
+            $this->assertSame([], $run['outputs'], $case);
         }
 
-        $this->history(['Start', 'tag v1.0.0', 'before', 'Fix', 'Fix more']);
-        $this->assertReleases('1.0.1', null, 'A direct push to a main that holds the workflow releases.');
+        $named = [
+            'the push that adds the workflow' => [['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add release on merge\n\n[version:2.0.0] [deploy_summary]"], '2.0.0'],
+            'a direct push of several commits' => [['Start', 'tag v1.0.0', 'add-workflow Add release on merge', "Fix the workflow\n\n[version:2.0.0]"], '2.0.0'],
+            'a merge after a held adoption' => [['Start', 'tag v1.0.0', "add-workflow Add release on merge\n\n[bump:none]", "Release 2.0\n\n[version:2.0.0]"], '2.0.0'],
+            'the push after the first release on a merge' => [['Start', 'tag v1.0.0', "add-workflow Add release on merge\n\n[version:2.0.0]", 'tag v2.0.0', 'Fix'], '2.0.1'],
+        ];
+        foreach ($named as $case => [$steps, $version]) {
+            $this->history($steps);
+            $this->assertReleases($version, null, $case);
+        }
 
-        $run = ScriptRun::run('release-version.sh', $this->repo, ['PATH' => getenv('PATH'), 'HOME' => $this->dir . '/home', 'NOTES_FILE' => $this->dir . '/notes']);
-        $this->assertSame(1, $run['exit'], $run['output']);
-        $this->assertStringContainsString('::error::GITHUB_EVENT_PATH is not set', $run['output'], 'A push without its event cannot tell main before it.');
-
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add the release workflow\n\n[bump:major]"]);
-        $this->assertSame(1, $this->versionOf()['exit'], 'A bump is no version named.');
-
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add the release workflow\n\n[version:2.0.0] [deploy_summary]"]);
-        $this->assertReleases('2.0.0');
-
-        $this->history(['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add the release workflow\n\n[bump:none]"]);
-        $this->assertSame('', $this->versionOf()['outputs']['version']);
+        $this->history(['Start', 'tag v1.0.0', 'Breaking change', "add-workflow Add release on merge\n\n[bump:none]"]);
+        $run = $this->versionOf();
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame('', $run['outputs']['version'], 'A held push releases nothing.');
     }
 
     /**
@@ -441,11 +438,15 @@ class ReleaseVersionTest extends TestCase
     /** The dry run of the pull request that adds the workflow asks for what it releases, as its merge will. */
     public function testADryRunOfThePullRequestThatAddsTheWorkflow(): void
     {
-        $this->history(['Start', 'tag v1.0.0', 'branch topic', 'add-workflow Add the release workflow', 'switch main', 'merge topic']);
+        $this->history(['Start', 'tag v1.0.0', 'branch topic', 'add-workflow Add release on merge', 'switch main', 'merge topic']);
 
         $run = $this->versionOf(null, ['pull_request' => ['body' => 'What this does.']]);
         $this->assertSame(1, $run['exit'], $run['output']);
-        $this->assertStringContainsString('::error::This push adds the release workflow to main', $run['output']);
+        $this->assertStringContainsString('::error::v1.0.0 was not released on a merge', $run['output']);
+
+        $run = ScriptRun::run('release-version.sh', $this->repo, ['PATH' => getenv('PATH'), 'HOME' => $this->dir . '/home', 'NOTES_FILE' => $this->dir . '/notes', 'DRY_RUN' => 'true']);
+        $this->assertSame(1, $run['exit'], $run['output']);
+        $this->assertStringContainsString('::error::GITHUB_EVENT_PATH is not set', $run['output'], 'A dry run without its event has no description to read.');
 
         $run = $this->versionOf(null, ['pull_request' => ['body' => "What this does.\n\n[version:2.0.0] [deploy_summary]"]]);
         $this->assertSame('2.0.0', $run['outputs']['version'], $run['output']);
@@ -458,11 +459,10 @@ class ReleaseVersionTest extends TestCase
      * Build a repository from steps: a commit's message, `tag <name>`,
      * `branch <name>` (made and checked out), `switch <name>`, `merge <name>`
      * (a merge commit), `checkout <commit>` (HEAD detached there, as a run of
-     * an older merge checks it out), `before` (main before the push is the
-     * commit made last; HEAD's first parent when no step says) or
-     * `before <name>` (the push event names that), or `add-workflow <message>` (a commit adding the
-     * release workflow). The first commit holds the workflow unless a later
-     * step adds it.
+     * an older merge checks it out), `with <path> <message>` (a commit adding
+     * that file), or `add-workflow <message>` (a commit adding release on
+     * merge). The first commit holds release on merge unless a later step
+     * adds it.
      */
     private function history(array $steps): void
     {
@@ -472,17 +472,8 @@ class ReleaseVersionTest extends TestCase
         $this->git('init -q -b main');
         $adds = (bool) preg_grep('/^add-workflow /', $steps);
         $first = true;
-        $this->before = null;
 
         foreach ($steps as $step) {
-            if ($step === 'before') {
-                $this->before = $this->git('rev-parse HEAD');
-                continue;
-            }
-            if (strpos($step, 'before ') === 0) {
-                $this->before = substr($step, strlen('before '));
-                continue;
-            }
             if (preg_match('/^(tag|branch|switch|merge|checkout) (\S+)$/', $step, $m)) {
                 switch ($m[1]) {
                     case 'checkout':
@@ -505,13 +496,15 @@ class ReleaseVersionTest extends TestCase
             }
 
             $message = $step;
+            if (preg_match('/^with (\S+) (.*)$/s', $step, $m)) {
+                $message = $m[2];
+                $this->addFile($m[1]);
+            }
             if (strpos($step, 'add-workflow ') === 0) {
                 $message = substr($step, strlen('add-workflow '));
-                file_put_contents($this->repo . '/' . self::WORKFLOW, "name: release\n");
-                $this->git('add ' . self::WORKFLOW);
+                $this->addFile(self::RELEASE_ON_MERGE);
             } elseif ($first && !$adds) {
-                file_put_contents($this->repo . '/' . self::WORKFLOW, "name: release\n");
-                $this->git('add ' . self::WORKFLOW);
+                $this->addFile(self::RELEASE_ON_MERGE);
             }
             file_put_contents($this->dir . '/message', $message);
             $this->git('commit -q --allow-empty --cleanup=verbatim -F ' . escapeshellarg($this->dir . '/message'));
@@ -519,11 +512,18 @@ class ReleaseVersionTest extends TestCase
         }
     }
 
+    private function addFile(string $path): void
+    {
+        @mkdir(dirname($this->repo . '/' . $path), 0777, true);
+        file_put_contents($this->repo . '/' . $path, "# $path\n");
+        $this->git('add ' . escapeshellarg($path));
+    }
+
     /**
      * Git with no configuration of the machine's, and each commit a minute
      * after the last, so git log lists them in the order they were made.
      */
-    private function git(string $args): string
+    private function git(string $args): void
     {
         $this->clock += 60;
         $date = escapeshellarg('@' . $this->clock . ' +0000');
@@ -536,14 +536,11 @@ class ReleaseVersionTest extends TestCase
             $status
         );
         $this->assertSame(0, $status, "git $args\n" . implode("\n", $out));
-
-        return implode("\n", $out);
     }
 
     /**
-     * Run the script in the repository, as the release job does on a push,
-     * whose event names main before it, or as the pull request's dry run does
-     * when given the event.
+     * Run the script in the repository, as the release job does, or as the
+     * pull request's dry run does when given the event.
      *
      * @return array{exit: int, output: string, outputs: array<string, string>, notes: string}
      */
@@ -558,17 +555,9 @@ class ReleaseVersionTest extends TestCase
             'GITHUB_OUTPUT' => $this->dir . '/outputs',
         ];
         if ($event !== null) {
-            $env['DRY_RUN'] = 'true';
-        } else {
-            $before = $this->before;
-            if ($before === null) {
-                exec('git -C ' . escapeshellarg($this->repo) . ' rev-parse -q --verify HEAD^1 2>/dev/null', $parent);
-                $before = $parent[0] ?? str_repeat('0', 40);
-            }
-            $event = ['before' => $before, 'after' => 'HEAD'];
+            file_put_contents($this->dir . '/event.json', json_encode($event));
+            $env += ['DRY_RUN' => 'true', 'GITHUB_EVENT_PATH' => $this->dir . '/event.json'];
         }
-        file_put_contents($this->dir . '/event.json', json_encode($event));
-        $env['GITHUB_EVENT_PATH'] = $this->dir . '/event.json';
 
         $run = ScriptRun::run($script ?? 'release-version.sh', $this->repo, $env);
 

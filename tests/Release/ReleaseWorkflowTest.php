@@ -40,22 +40,26 @@ class ReleaseWorkflowTest extends TestCase
     }
 
     /**
-     * Releases never overlap: each merge's run waits its turn in a queue, so
-     * each is released with its own markers, and a running release is never
-     * cancelled. Only the release job joins the group, so pull requests' runs
-     * never wait in it.
+     * Pushes release one at a time, in the order they reached main: the whole
+     * run, its tests included, waits in one queue, never cancelled, so a later
+     * merge with quicker tests cannot release first. A pull request's or a
+     * manual run's group is its own id, so it never waits in the queue. No
+     * job has a group of its own, and neither does CI, whose group would
+     * apply inside the release run.
      */
-    public function testReleasesRunOneAfterTheOther(): void
+    public function testPushesReleaseOneAfterTheOtherInOrder(): void
     {
         $release = $this->workflow('release.yml');
-        $job = $release['jobs']['release'];
 
-        $this->assertSame(['group' => 'release', 'queue' => 'max'], $job['concurrency']);
-        $this->assertArrayNotHasKey('concurrency', $release);
-        foreach ($release['jobs'] as $name => $other) {
-            $this->assertTrue($name === 'release' || !isset($other['concurrency']), $name);
+        $this->assertSame(
+            ['group' => "\${{ github.event_name == 'push' && 'release' || github.run_id }}", 'queue' => 'max'],
+            $release['concurrency']
+        );
+        foreach ($release['jobs'] as $name => $job) {
+            $this->assertArrayNotHasKey('concurrency', $job, $name);
         }
-        $this->assertSame(['contents' => 'write'], $job['permissions']);
+        $this->assertArrayNotHasKey('concurrency', $this->workflow('ci.yml'));
+        $this->assertSame(['contents' => 'write'], $release['jobs']['release']['permissions']);
     }
 
     /** Every job that reads tags checks out the whole history: a shallow clone holds no tags, and a run would count from nothing. */
