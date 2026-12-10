@@ -317,6 +317,10 @@ PHP
                 "Ping &#64;{$zw}channel, &#x040;{$zw}here, &commat;{$zw}all, @{$zw}&#99;hannel, &#0064;{$zw}&#X41;ll and @{$zw}H&#x45;re.",
             ],
             'another @ word written with a reference stays as written' => ['Needs &#64;babel/core.', 'Needs &#64;babel/core.'],
+            // Mattermost decodes a reference only when it ends in ;, and
+            // reads any number of leading zeros.
+            'a reference without its semicolon is plain text' => ['See &#64channel and @&#99hannel.', 'See &#64channel and @&#99hannel.'],
+            'a reference with many leading zeros still counts' => ['Ping &#00000000064;here.', "Ping &#00000000064;{$zw}here."],
             'a mention the cut ends on still notifies no one' => [str_repeat('a', 2996) . '@allison more', str_repeat('a', 2996) . "@{$zw}all…"],
             'a line that reads as a workflow command is text' => ['::error::not a command', '::error::not a command'],
         ];
