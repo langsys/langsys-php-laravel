@@ -159,13 +159,22 @@ else
     # - are cut at 3,000 code points, ending in an ellipsis;
     # - have a zero-width space after every @ followed by all, channel or
     #   here, in any letter case, so the post notifies no one however
-    #   Mattermost splits the word.
+    #   Mattermost splits the word. Mattermost decodes character references
+    #   before it looks for mentions, and joins the text around them, so the
+    #   @ counts as itself, as a decimal or hexadecimal reference with any
+    #   leading zeros or as &commat;, and each letter as itself or its
+    #   reference; the space goes after the @ as written.
     jq -c --arg package "$PACKAGE" --arg repo "$GITHUB_REPOSITORY" '
         def without_trailing_space:
             explode as $c
             | (first(range($c | length - 1; -1; -1) | select($c[.] | IN(9, 10, 11, 12, 13, 32) | not)) // -1) as $last
             | $c[0:$last + 1] | implode;
-        def quiet_mentions: gsub("@(?<w>all|channel|here)"; "@​\(.w)"; "i");
+        def hex: [(. / 16 | floor), (. % 16)] | map("0123456789abcdef"[.:. + 1]) | add;
+        def letter: explode[0] as $c | [$c, $c - 32]
+            | "(?:\([$c] | implode)" + (map("|&#0*\(.);|&#x0*\(hex);") | add) + ")";
+        def mention: "(?<at>@|&#0*64;|&#x0*40;|&commat;)(?<word>"
+            + (["all", "channel", "here"] | map(split("") | map(letter) | add) | join("|")) + ")";
+        def quiet_mentions: gsub(mention; "\(.at)\u200b\(.word)"; "i");
         .release.tag_name as $tag
         | (.release.body // "" | split("\r") | join("") | without_trailing_space) as $notes
         | (if ($notes | length) > 3000 then $notes[0:3000] + "…" else $notes end | quiet_mentions) as $notes

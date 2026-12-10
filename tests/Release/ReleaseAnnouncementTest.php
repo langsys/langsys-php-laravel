@@ -310,6 +310,13 @@ PHP
                 "Ping @{$zw}channel, @{$zw}Here and @{$zw}ALL: also @{$zw}allison and me@{$zw}here.com.",
             ],
             'other @ words stay as written' => ['Needs @babel/core and @alice.', 'Needs @babel/core and @alice.'],
+            // Mattermost decodes character references before it looks for
+            // mentions, and joins the text around them.
+            'a mention written with character references notifies no one' => [
+                'Ping &#64;channel, &#x040;here, &commat;all, @&#99;hannel, &#0064;&#X41;ll and @H&#x45;re.',
+                "Ping &#64;{$zw}channel, &#x040;{$zw}here, &commat;{$zw}all, @{$zw}&#99;hannel, &#0064;{$zw}&#X41;ll and @{$zw}H&#x45;re.",
+            ],
+            'another @ word written with a reference stays as written' => ['Needs &#64;babel/core.', 'Needs &#64;babel/core.'],
             'a mention the cut ends on still notifies no one' => [str_repeat('a', 2996) . '@allison more', str_repeat('a', 2996) . "@{$zw}all…"],
             'a line that reads as a workflow command is text' => ['::error::not a command', '::error::not a command'],
         ];

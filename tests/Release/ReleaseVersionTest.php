@@ -173,12 +173,12 @@ class ReleaseVersionTest extends TestCase
      */
     public function testAMarkerThatIsNoVersionMarkerFailsTheRun(): void
     {
-        foreach (['[version:2.0.0-beta.1]', '[version:2.03.0]', '[version:02.0.0]', '[bump:minro]', '[bump:minor] [version:2.0]'] as $line) {
+        foreach (['[version:2.0.0-beta.1]', '[version:2.03.0]', '[version:02.0.0]', '[bump:minro]', '[bump:minor] [version:2.0]', '[Bump:Minor]', '[ bump:minor]', '[bump: minor]', '[VERSION:2.0.0]'] as $line) {
             $this->history(['Start', 'tag v1.2.3', "Merge it\n\n$line"]);
             $run = $this->versionOf();
 
             $this->assertSame(1, $run['exit'], "$line\n" . $run['output']);
-            $this->assertMatchesRegularExpression('/^::error::\[(version|bump):[^]]*\] is no release marker/m', $run['output'], $line);
+            $this->assertMatchesRegularExpression('/^::error::\[[^]]*\] is no release marker/m', $run['output'], $line);
             $this->assertSame([], $run['outputs'], $line);
         }
 

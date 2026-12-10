@@ -33,11 +33,12 @@ bump_marker() {
     printf '%s\n' "$lines" | grep -qF '[bump:patch]' && { echo patch; return; }
 }
 
-# A [version:...] or [bump:...] that is none of the markers above, such as
-# [version:2.0.0-beta.1], [version:2.03.0] or [bump:minro]: every version is
-# a plain X.Y.Z.
+# A [version:...] or [bump:...] that is none of the markers above, in any
+# letter case and with any spaces inside its brackets, such as
+# [version:2.0.0-beta.1], [version:2.03.0], [bump:minro], [Bump:Minor] or
+# [ bump:minor]: every version is a plain X.Y.Z.
 unknown_markers() {
-    grep -oE '\[(version|bump):[^]]*\]' | grep -vE "^\[version:$VERSION_NUMBER\]\$|^\[bump:(major|minor|patch|none)\]\$"
+    grep -oiE '\[[[:space:]]*(version|bump)[[:space:]]*:[^]]*\]' | grep -vE "^\[version:$VERSION_NUMBER\]\$|^\[bump:(major|minor|patch|none)\]\$"
 }
 
 # vX.Y.Z tags only: v-last-svelte4-compat starts with v and is no version.
