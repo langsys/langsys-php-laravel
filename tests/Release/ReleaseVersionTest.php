@@ -95,6 +95,22 @@ class ReleaseVersionTest extends TestCase
         $this->assertStringContainsString('v1.0.1 already holds this commit\'s changes: nothing is released', $run['output']);
     }
 
+    /**
+     * Such a run releases nothing whatever HEAD says: a marker that is no
+     * version marker, or a pull request GitHub cannot be asked about, never
+     * turns it red.
+     */
+    public function testAMergeALaterReleaseHoldsIsNotReadAtAll(): void
+    {
+        $this->history(['Start', 'tag v1.0.0', "Fix one\n\n[bump:minro]", 'Fix two', 'tag v1.0.1', 'checkout HEAD~1']);
+        $this->pulls($this->rev('HEAD'), 'error');
+        $run = $this->versionOf();
+
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame(['version' => '', 'tag' => '', 'rerun' => 'false', 'notify' => 'false'], $run['outputs']);
+        $this->assertSame([], $run['gh']);
+    }
+
     /** A last version on a commit that neither reaches HEAD nor descends from it fails the run. */
     public function testALastVersionOnAnotherLineFailsTheRun(): void
     {
@@ -310,6 +326,20 @@ class ReleaseVersionTest extends TestCase
         $this->assertSame(0, $run['exit'], $run['output']);
         $this->assertSame(['version' => '1.0.1', 'tag' => 'v1.0.1', 'rerun' => 'true', 'notify' => 'true'], $run['outputs']);
         $this->assertSame("- Merge it\n- Fix one", $run['notes'], 'The summary counts from the version before.');
+    }
+
+    /**
+     * A re-run of a released merge, such as one that resends a failed post,
+     * is that version whatever its description says now: one edited after the
+     * merge is read as the merge commit's text, as an earlier merge's is.
+     */
+    public function testARerunOfAMergeWhoseDescriptionWasEditedSinceReleasesItAgain(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => "Adds a feature.\n\n[bump:minor] [skip notification]", 'listed' => "Adds a big feature.\n\n[bump:minor]"], 'tag v1.3.0']);
+        $run = $this->versionOf();
+
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame(['version' => '1.3.0', 'tag' => 'v1.3.0', 'rerun' => 'true', 'notify' => 'false'], $run['outputs']);
     }
 
     /** [bump:none] on a HEAD that carries its tag still re-releases it. */
@@ -655,6 +685,29 @@ class ReleaseVersionTest extends TestCase
         $run = $this->versionOf();
         $this->assertSame('2.0.0', $run['outputs']['version'] ?? null, $run['output']);
         $this->assertSame(['api --paginate repos/langsys/langsys-php-laravel/commits/' . $this->rev('topic') . '/pulls'], $run['gh']);
+    }
+
+    /**
+     * Only a merged pull request's merge commit is read through it: GitHub
+     * gives an open or closed one a merge_commit_sha too. The lookup's pages
+     * come as gh --paginate writes them, one array after another.
+     */
+    public function testOnlyAMergedPullRequestIsReadOnWhicheverPageItIs(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', "Add a feature\n\n[bump:minor]"]);
+        $sha = $this->rev('HEAD');
+        $this->pulls($sha, [['number' => 9, 'merge_commit_sha' => $sha, 'merged_at' => null, 'body' => "Add a feature\n\n[bump:major]"]]);
+        $this->assertReleases('1.3.0');
+
+        $notes = "The description.\n\n- One change, described at more length than the 72 columns GitHub wraps at";
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => "$notes\n\n[bump:minor] [deploy_summary]"]]);
+        $sha = $this->rev('HEAD');
+        $listed = json_decode(file_get_contents($this->dir . "/pulls/$sha.json"), true);
+        $other = ['number' => 3, 'merge_commit_sha' => str_repeat('0', 40), 'merged_at' => '2026-12-01T12:00:00Z', 'body' => 'Another.'];
+        file_put_contents($this->dir . "/pulls/$sha.json", json_encode(array_fill(0, 30, $other)) . "\n" . json_encode($listed));
+        $run = $this->versionOf();
+        $this->assertSame('1.3.0', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame($notes, $run['notes'], 'The pull request on the second page was not read.');
     }
 
     /** A lookup GitHub answers with an error, not with no pull request, fails the run before anything is published. */

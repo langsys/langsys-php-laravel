@@ -20,10 +20,9 @@ directive_lines() {
 # when GitHub lists a merged pull request whose merge_commit_sha is the
 # commit, and the description equals the commit's body once every space,
 # tab, carriage return and line feed is removed, the only characters the
-# wrap changes. Otherwise the text is the body: a commit no pull request
-# merged, a direct push among them, or one whose description was edited
-# after the merge, for which neither text is the one merged as its author
-# wrote it.
+# wrap changes. A commit no pull request merged, a direct push among them, is
+# read as its body. A merge whose description was edited after it holds
+# neither text as its author wrote it, so the caller says what it gives.
 #
 # A line of the text is a directive line only when the body holds the same
 # line, leading and trailing whitespace aside, so a description's whitespace

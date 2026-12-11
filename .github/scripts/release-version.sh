@@ -53,25 +53,31 @@ releases_nothing() {
 
 [ -n "${GITHUB_REPOSITORY:-}" ] || fail "GITHUB_REPOSITORY is not set"
 
-# HEAD's text (release-markers.sh). A pull request's merge is not made yet,
-# so the dry run reads the description from the event file, never through an
-# expression, as the merge's text, which is what the release reads of the
-# merge as long as the description is not edited after it. The merge's
-# subject will be the title followed by (#N), never a line of only markers.
-# A directive line GitHub's wrap would split, one longer than 72 characters
-# once its indentation is dropped, would reach the merge as two lines the
-# description lacks, and the release would never read it.
-if [ "$DRY_RUN" = "true" ]; then
-    [ -n "${GITHUB_EVENT_PATH:-}" ] || fail "GITHUB_EVENT_PATH is not set"
-    head_text=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH") \
-        || fail "The pull request's description could not be read"
-    head_text=${head_text//$'\r'/}
-    head_body=$head_text
-    head_directives=$(printf '%s\n' "$head_text" | directive_lines)
-    long=$(printf '%s\n' "$head_directives" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | awk 'length($0) > 72' | head -1)
-    [ -z "$long" ] || fail "The line of markers \"$long\" is longer than 72 characters, so GitHub's merge commit would hold it broken across lines and the release would never read it: put its markers on two lines"
-else
-    read_commit "$head" fail
+# HEAD's text (release-markers.sh), read once the run knows it releases
+# something: head_text, head_body and head_directives. <edited> is what a
+# description edited after the merge gives, as read_commit takes it. A pull
+# request's merge is not made yet, so the dry run reads the description from
+# the event file, never through an expression, as the merge's text, which is
+# what the release reads of the merge as long as the description is not
+# edited after it. The merge's subject will be the title followed by (#N),
+# never a line of only markers. A directive line GitHub's wrap would split,
+# one longer than 72 characters once its indentation is dropped, would reach
+# the merge as two lines the description lacks, and the release would never
+# read it.
+read_head() {
+    local long
+    if [ "$DRY_RUN" = "true" ]; then
+        [ -n "${GITHUB_EVENT_PATH:-}" ] || fail "GITHUB_EVENT_PATH is not set"
+        head_text=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH") \
+            || fail "The pull request's description could not be read"
+        head_text=${head_text//$'\r'/}
+        head_body=$head_text
+        head_directives=$(printf '%s\n' "$head_text" | directive_lines)
+        long=$(printf '%s\n' "$head_directives" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | awk 'length($0) > 72' | head -1)
+        [ -z "$long" ] || fail "The line of markers \"$long\" is longer than 72 characters, so GitHub's merge commit would hold it broken across lines and the release would never read it: put its markers on two lines"
+        return
+    fi
+    read_commit "$head" "$1"
     case $? in
         1) fail "GitHub could not be asked which pull request merged HEAD, so its markers cannot be read: re-run once it answers" ;;
         2) fail "HEAD's text is $commit_source, and the merge commit holds it wrapped, so neither is the text as it was merged: put the description back as it was merged, then re-run" ;;
@@ -80,7 +86,7 @@ else
     head_text=$commit_text
     head_body=$commit_body
     head_directives=$(commit_directives)
-fi
+}
 
 # A marker on a directive line read for the version that is none of the
 # version markers fails the run, where the deploy would release a patch, and
@@ -138,6 +144,11 @@ if [ -n "$own" ]; then
             fail "v$version is below v$last, the highest version, and has no GitHub release: one made now would be marked the latest, so none is made"
         fi
     fi
+
+    # Its markers no longer decide anything but whether Langsys Logs is
+    # told, so a description edited since the merge is read as the merge
+    # commit's text, as an earlier merge's is.
+    read_head body
 else
     # The last version: the highest vX.Y.Z tag in the repository. On
     # Packagist the tags are the versions, so a new one exceeds every version
@@ -148,6 +159,18 @@ else
     else
         range=$head
     fi
+
+    # A re-run of an old merge's run, or a run GitHub started out of turn,
+    # finds the last version on a commit HEAD does not reach. If that commit
+    # descends from HEAD, HEAD's changes went out in that release, whatever its
+    # markers say, so they are not read.
+    if [ -n "$last" ] && ! git merge-base --is-ancestor "v$last" "$head"; then
+        git merge-base --is-ancestor "$head" "v$last" \
+            || fail "v$last, the last version, is on a commit this one does not reach and that does not descend from it, so releasing this one would publish other code under a newer version"
+        releases_nothing "v$last already holds this commit's changes: nothing is released"
+    fi
+
+    read_head fail
 
     # The markers read for the version: HEAD's, or when HEAD holds none,
     # those of every commit since the last version, [bump:none] taken out,
@@ -168,15 +191,6 @@ else
         range_directives=$(printf '%s' "$range_directives" | sed 's/\[bump:none\]//g')
         check_markers "$range_directives"
         marker=$(printf '%s\n' "$range_directives" | bump_marker)
-    fi
-
-    # A re-run of an old merge's run, or a run GitHub started out of turn,
-    # finds the last version on a commit HEAD does not reach. If that commit
-    # descends from HEAD, HEAD's changes went out in that release.
-    if [ -n "$last" ] && ! git merge-base --is-ancestor "v$last" "$head"; then
-        git merge-base --is-ancestor "$head" "v$last" \
-            || fail "v$last, the last version, is on a commit this one does not reach and that does not descend from it, so releasing this one would publish other code under a newer version"
-        releases_nothing "v$last already holds this commit's changes: nothing is released"
     fi
 
     # Until the last version was released by this workflow, every push names
