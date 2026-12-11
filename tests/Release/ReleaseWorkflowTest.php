@@ -59,7 +59,54 @@ class ReleaseWorkflowTest extends TestCase
             $this->assertArrayNotHasKey('concurrency', $job, $name);
         }
         $this->assertArrayNotHasKey('concurrency', $this->workflow('ci.yml'));
-        $this->assertSame(['contents' => 'write'], $release['jobs']['release']['permissions']);
+    }
+
+    /**
+     * Each job holds what it reads and writes: the release job the tag and
+     * release, which pull request merged a commit and the run's start; the
+     * failure notice the run's jobs and start, and HEAD's pull request; the
+     * pull request's dry run the pull requests of the commits it reads; the
+     * announcement's dry runs the run's start.
+     */
+    public function testEachJobHoldsWhatItReads(): void
+    {
+        $jobs = $this->workflow('release.yml')['jobs'];
+
+        $this->assertSame(['contents' => 'write', 'pull-requests' => 'read', 'actions' => 'read'], $jobs['release']['permissions']);
+        $this->assertSame(['contents' => 'read', 'actions' => 'read', 'pull-requests' => 'read'], $jobs['failure-notice']['permissions']);
+        $this->assertSame(['contents' => 'read', 'pull-requests' => 'read'], $jobs['release-dry-run']['permissions']);
+        $this->assertSame(['contents' => 'read', 'actions' => 'read'], $jobs['announce-dry-run']['permissions']);
+        $this->assertSame(['contents' => 'read', 'actions' => 'read'], $this->workflow('ci.yml')['jobs']['announce-dry-run']['permissions']);
+        foreach (['release' => 1, 'release-dry-run' => 1] as $name => $step) {
+            $this->assertSame('${{ github.token }}', $jobs[$name]['steps'][$step]['env']['GH_TOKEN'], "$name hands gh no token.");
+        }
+        $this->assertMatchesRegularExpression('/^\s*listed=\$\(gh api --paginate /m', $this->script('release-markers.sh'));
+    }
+
+    /**
+     * A called workflow's jobs get no permission its caller does not grant,
+     * and one that asks for more makes the push's whole run invalid: it never
+     * starts, so the merge is never released, and a pull request's checks,
+     * which run ci.yml on its own, never show it. The CI call grants every
+     * permission ci.yml or one of its jobs asks for.
+     */
+    public function testTheCiCallGrantsWhatCiAsksFor(): void
+    {
+        $granted = $this->workflow('release.yml')['jobs']['ci']['permissions'];
+        $ci = $this->workflow('ci.yml');
+        $asked = [['workflow', $ci['permissions']]];
+        foreach ($ci['jobs'] as $name => $job) {
+            $asked[] = [$name, $job['permissions'] ?? []];
+        }
+
+        $rank = ['none' => 0, 'read' => 1, 'write' => 2];
+        foreach ($asked as [$who, $permissions]) {
+            $this->assertIsArray($permissions, "$who names its permissions one by one.");
+            foreach ($permissions as $scope => $level) {
+                $this->assertGreaterThanOrEqual($rank[$level], $rank[$granted[$scope] ?? 'none'], "$who asks for $scope: $level, which the call does not grant.");
+            }
+        }
+        $this->assertSame('read', $granted['actions'], 'The control: CI\'s dry run asks for actions: read.');
     }
 
     /** Every job that reads tags checks out the whole history: a shallow clone holds no tags, and a run would count from nothing. */
@@ -87,7 +134,6 @@ class ReleaseWorkflowTest extends TestCase
 
         $this->assertSame(['ci', 'release'], $job['needs']);
         $this->assertSame("failure() && github.event_name == 'push'", $job['if']);
-        $this->assertSame(['contents' => 'read', 'actions' => 'read'], $job['permissions']);
         $this->assertTrue($step['continue-on-error']);
         $this->assertIsInt($step['timeout-minutes']);
         $expected = [
@@ -209,7 +255,8 @@ class ReleaseWorkflowTest extends TestCase
         $this->assertSame("github.event_name == 'pull_request'", $job['if']);
         $this->assertSame(0, $job['steps'][0]['with']['fetch-depth']);
         $this->assertSame('true', $step['env']['DRY_RUN']);
-        $this->assertArrayNotHasKey('permissions', $job);
+        $this->assertSame(['contents', 'pull-requests'], array_keys($job['permissions']));
+        $this->assertNotContains('write', $job['permissions'], 'A pull request\'s run writes nothing.');
     }
 
     /**

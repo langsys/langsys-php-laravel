@@ -11,10 +11,12 @@
 #   NOTICE           "failure" posts that the release failed instead
 #   VERSION          for a failure notice, the version the run was releasing,
 #                    once it knew it
-#   GITHUB_RUN_ID    for a failure notice, the run that failed
+#   GITHUB_RUN_ID    the run, whose start gives the post's duration; for a
+#                    failure notice, the run that failed. Outside GitHub,
+#                    with no run, the post has no duration
 #   PACKAGE          the Composer package, langsys/langsys-php-laravel
-#   GITHUB_REPOSITORY, GH_TOKEN  to read the tag's release, or the run's
-#                    jobs, with gh
+#   GITHUB_REPOSITORY, GH_TOKEN  to read the tag's release, the run's start
+#                    and, for a failure notice, the run's jobs, with gh
 #   DRY_RUN          "true" prints the payload instead of posting it
 #                    ("false")
 #   MATTERMOST_BASE_URL, MATTERMOST_BOT_TOKEN, MATTERMOST_BOT_CHANNEL_ID
@@ -75,6 +77,19 @@ done
 work=$(mktemp -d) || fail "No working folder could be made"
 trap 'rm -rf "$work"' EXIT
 
+# The post is laid out as the Langsys API's deploy notice is
+# (MattermostService::_formatDeployMessage in langsys), so every post in the
+# channel reads the same way: a heading with the package, an icon and the
+# outcome, then each fact as a code-formatted label and its value. The
+# duration is the whole seconds from the run's start to the post; a run whose
+# start cannot be read, or none, leaves its line out.
+run_started() {
+    case "${GITHUB_RUN_ID:-}" in ""|*[!0-9]*) return 0 ;; esac
+    gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$work/run.json" 2> /dev/null \
+        && jq -r '.run_started_at // empty | strings' "$work/run.json" 2> /dev/null
+}
+DURATION='def duration: try ("\n`Duration` \((now - ($started | fromdateiso8601)) | floor | if . < 0 then 0 else . end)s") catch "";'
+
 if [ "${NOTICE:-}" = "failure" ]; then
     # A failed release is reported whatever HEAD's markers say, as the Langsys
     # API's deploy reports every failure, naming the run and the job that
@@ -93,9 +108,13 @@ if [ "${NOTICE:-}" = "failure" ]; then
         || : > "$work/job"
     [ -s "$work/job" ] || echo "the release" > "$work/job"
     jq -cn --arg package "$PACKAGE" --arg version "${VERSION:-}" --arg repo "$GITHUB_REPOSITORY" \
-        --arg run "$GITHUB_RUN_ID" --rawfile job "$work/job" '{message: (
-            "**\($package)\(if $version == "" then "" else " " + $version end)** release failed"
-            + "\n[Run](https://github.com/\($repo)/actions/runs/\($run)) · failed in \($job | rtrimstr("\n"))"
+        --arg run "$GITHUB_RUN_ID" --rawfile job "$work/job" --arg started "$(run_started)" "$DURATION"'
+        {message: (
+            "##### \($package) - :rotating_light: Release\(if $version == "" then "" else " v" + $version end) failed"
+            + (if $version == "" then "" else "\n`Version` \($version)" end)
+            + "\n`Failed at` \($job | rtrimstr("\n"))"
+            + "\n`Run` [\($run)](https://github.com/\($repo)/actions/runs/\($run))"
+            + duration
         )}' > "$work/payload.json" && [ -s "$work/payload.json" ] \
         || fail "The failure notice could not be built"
 else
@@ -151,11 +170,11 @@ else
     # since they can hold 125,000 characters; jq's regular expressions see
     # only the cut. The notes:
     # - lose carriage returns and trailing white space, and when empty leave
-    #   the post ending at the links;
-    # - come last, after the links, as the Langsys API's deploy notice puts
-    #   its changes after its facts: a code block or a list the cut leaves
-    #   open runs to the end of the post and holds only notes, so nothing is
-    #   added to close it;
+    #   the post ending at its last fact, without the Changes heading;
+    # - come last, under the facts, as the Langsys API's deploy notice puts
+    #   its changes: a code block or a list the cut leaves open runs to the
+    #   end of the post and holds only notes, so nothing is added to close
+    #   it;
     # - are cut at 3,000 code points, ending in an ellipsis;
     # - have a zero-width space after every @ followed by all, channel or
     #   here, in any letter case, so the post notifies no one however
@@ -164,7 +183,7 @@ else
     #   @ counts as itself, as a decimal or hexadecimal reference with any
     #   leading zeros or as &commat;, and each letter as itself or its
     #   reference; the space goes after the @ as written.
-    jq -c --arg package "$PACKAGE" --arg repo "$GITHUB_REPOSITORY" '
+    jq -c --arg package "$PACKAGE" --arg repo "$GITHUB_REPOSITORY" --arg started "$(run_started)" "$DURATION"'
         def without_trailing_space:
             explode as $c
             | (first(range($c | length - 1; -1; -1) | select($c[.] | IN(9, 10, 11, 12, 13, 32) | not)) // -1) as $last
@@ -176,13 +195,16 @@ else
             + (["all", "channel", "here"] | map(split("") | map(letter) | add) | join("|")) + ")";
         def quiet_mentions: gsub(mention; "\(.at)\u200b\(.word)"; "i");
         .release.tag_name as $tag
+        | ($tag | ltrimstr("v")) as $version
         | (.release.body // "" | split("\r") | join("") | without_trailing_space) as $notes
         | (if ($notes | length) > 3000 then $notes[0:3000] + "…" else $notes end | quiet_mentions) as $notes
         | {message: (
-            "**\($package) \($tag | ltrimstr("v"))** released"
-            + "\n[Packagist](https://packagist.org/packages/\($package)#\($tag))"
-            + " · [Release notes](https://github.com/\($repo)/releases/tag/\($tag))"
-            + (if $notes == "" then "" else "\n\n" + $notes end)
+            "##### \($package) - :rocket: Release v\($version) successful"
+            + "\n`Version` \($version)"
+            + "\n`Registry` [Packagist](https://packagist.org/packages/\($package)#\($tag))"
+            + "\n`Release notes` [GitHub](https://github.com/\($repo)/releases/tag/\($tag))"
+            + duration
+            + (if $notes == "" then "" else "\n\n**Changes:**\n" + $notes end)
         )}' "$work/release.json" > "$work/payload.json" && [ -s "$work/payload.json" ] \
         || fail "The message for $subject could not be built"
 fi

@@ -161,6 +161,11 @@ jobs:
   announce-dry-run:
     name: Release announcement (dry run)
     runs-on: ubuntu-latest
+    # The run's start, for the post's duration. release.yml grants it when
+    # it calls this workflow.
+    permissions:
+      contents: read
+      actions: read
 
     steps:
       - uses: actions/checkout@v4

@@ -47,20 +47,29 @@ concurrency:
 
 jobs:
   # The repository's CI, run once per merge: ci.yml runs on its own only for
-  # pull requests.
+  # pull requests. A called workflow's jobs get no permission its caller
+  # lacks, and one that asks for more makes the whole run invalid, so the
+  # merge would never be released: this grants what ci.yml's jobs ask for.
   ci:
     name: Tests
     if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml
     secrets: inherit
+    permissions:
+      contents: read
+      actions: read
 
   release:
     name: Release
     if: github.event_name == 'push'
     needs: ci
     runs-on: ubuntu-latest
+    # The tag and the release; which pull request merged a commit, whose
+    # description holds its markers; and the run's start, for the post.
     permissions:
       contents: write
+      pull-requests: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
 
@@ -74,6 +83,7 @@ jobs:
       - name: Work out the version
         id: version
         env:
+          GH_TOKEN: ${{ github.token }}
           NOTES_FILE: ${{ runner.temp }}/notes.md
         run: bash .github/scripts/release-version.sh
 
@@ -118,9 +128,12 @@ jobs:
     needs: [ci, release]
     if: failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
+    # The run's jobs and start, and which pull request merged HEAD, whose
+    # description says whether it withheld its release.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
 
     steps:
       # Whether HEAD carries a version tag decides whether it withheld its
@@ -148,6 +161,10 @@ jobs:
     name: Release (dry run)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # Which pull request merged each commit since the last version.
+    permissions:
+      contents: read
+      pull-requests: read
 
     steps:
       # The version counts from the repository's tags, which only a full
@@ -159,6 +176,7 @@ jobs:
 
       - name: Print what merging releases
         env:
+          GH_TOKEN: ${{ github.token }}
           NOTES_FILE: ${{ runner.temp }}/notes.md
           DRY_RUN: 'true'
         run: bash .github/scripts/release-version.sh
@@ -167,6 +185,10 @@ jobs:
     name: Announcement (dry run)
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # The run's start, for the post's duration.
+    permissions:
+      contents: read
+      actions: read
 
     steps:
       - uses: actions/checkout@v4

@@ -10,7 +10,9 @@ use PHPUnit\Framework\TestCase;
  * release's notes and the announcement's, and whether Langsys Logs is told.
  * Each case builds a git history and reads what the script makes of it, which
  * is what the Langsys API's deploy-server.sh makes of the same messages
- * (Steps 2 and 19).
+ * (Steps 2 and 19), against a stand-in gh that answers which pull request
+ * merged the commits a case names, lists none for any other commit, and
+ * refuses every other request.
  */
 class ReleaseVersionTest extends TestCase
 {
@@ -28,7 +30,33 @@ class ReleaseVersionTest extends TestCase
     {
         ScriptRun::requireTools('bash', 'git', 'jq');
         $this->dir = sys_get_temp_dir() . '/langsys-laravel-version-' . getmypid() . '-' . mt_rand();
-        mkdir($this->dir . '/home', 0777, true);
+        foreach (['home', 'bin', 'pulls', 'releases'] as $folder) {
+            mkdir($this->dir . '/' . $folder, 0777, true);
+        }
+
+        // gh: a commit's pull requests from pulls/<sha>.json, an error for
+        // pulls/<sha>.error, and none for any other commit; a tag's release
+        // from releases/<tag>.json, else a 404. Every request is logged.
+        file_put_contents($this->dir . '/bin/gh', implode("\n", [
+            '#!/bin/bash',
+            'dir=' . escapeshellarg($this->dir),
+            'repo=repos/langsys/langsys-php-laravel',
+            'echo "$*" >> "$dir/gh.log"',
+            'case "$*" in',
+            '    "api --paginate $repo/commits/"*/pulls)',
+            '        sha=${3#"$repo/commits/"}; sha=${sha%/pulls}',
+            '        [ -f "$dir/pulls/$sha.error" ] && { echo "gh: Server Error (HTTP 502)" >&2; exit 1; }',
+            '        [ -f "$dir/pulls/$sha.json" ] && exec cat "$dir/pulls/$sha.json"',
+            '        echo "[]" ;;',
+            '    "api $repo/releases/tags/"*)',
+            '        tag=${2#"$repo/releases/tags/"}',
+            '        [ -f "$dir/releases/$tag.json" ] && exec cat "$dir/releases/$tag.json"',
+            '        echo \'{"message": "Not Found"}\'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;',
+            '    *) echo "The stand-in refuses: $*" >&2; exit 1 ;;',
+            'esac',
+            '',
+        ]));
+        chmod($this->dir . '/bin/gh', 0755);
     }
 
     protected function tearDown(): void
@@ -292,6 +320,32 @@ class ReleaseVersionTest extends TestCase
         $this->assertReleases('1.0.1');
     }
 
+    /**
+     * On Packagist the tags are the versions, so a tag below the highest was
+     * pushed by hand. Its re-run makes no GitHub release, which GitHub would
+     * mark the latest, and fails; one that has its release is re-announced.
+     */
+    public function testARerunOfATagBelowTheHighestMakesNoRelease(): void
+    {
+        $this->history(['Start', 'tag v1.0.0', 'Fix one', 'tag v1.0.1', 'Add a feature', 'tag v1.1.0', 'checkout v1.0.1']);
+        $run = $this->versionOf();
+
+        $this->assertSame(1, $run['exit'], $run['output']);
+        $this->assertStringContainsString('::error::v1.0.1 is below v1.1.0, the highest version, and has no GitHub release', $run['output']);
+        $this->assertSame([], $run['outputs']);
+        $this->assertSame(['api repos/langsys/langsys-php-laravel/releases/tags/v1.0.1'], $run['gh']);
+
+        file_put_contents($this->dir . '/releases/v1.0.1.json', json_encode(['tag_name' => 'v1.0.1']));
+        $run = $this->versionOf();
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame(['version' => '1.0.1', 'tag' => 'v1.0.1', 'rerun' => 'true', 'notify' => 'true'], $run['outputs']);
+
+        $this->history(['Start', 'tag v1.0.0', 'Fix one', 'tag v1.0.1']);
+        $run = $this->versionOf();
+        $this->assertSame('1.0.1', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame([], $run['gh'], 'The highest tag\'s re-run asks nothing.');
+    }
+
     public function testDeploySummaryMakesTheDescriptionTheNotes(): void
     {
         $this->history(['Start', 'tag v1.2.3', 'Fix one', "Merge pull request #7 from langsys/x\n\nThe description.\n\n- One change\n- Another\n\n[bump:minor] [deploy_summary]"]);
@@ -444,13 +498,243 @@ class ReleaseVersionTest extends TestCase
         $this->assertSame(1, $run['exit'], $run['output']);
         $this->assertStringContainsString('::error::v1.0.0 was not released on a merge', $run['output']);
 
-        $run = ScriptRun::run('release-version.sh', $this->repo, ['PATH' => getenv('PATH'), 'HOME' => $this->dir . '/home', 'NOTES_FILE' => $this->dir . '/notes', 'DRY_RUN' => 'true']);
+        $run = ScriptRun::run('release-version.sh', $this->repo, ['PATH' => getenv('PATH'), 'HOME' => $this->dir . '/home', 'NOTES_FILE' => $this->dir . '/notes', 'GITHUB_REPOSITORY' => 'langsys/langsys-php-laravel', 'DRY_RUN' => 'true']);
         $this->assertSame(1, $run['exit'], $run['output']);
         $this->assertStringContainsString('::error::GITHUB_EVENT_PATH is not set', $run['output'], 'A dry run without its event has no description to read.');
 
         $run = $this->versionOf(null, ['pull_request' => ['body' => "What this does.\n\n[version:2.0.0] [deploy_summary]"]]);
         $this->assertSame('2.0.0', $run['outputs']['version'], $run['output']);
         $this->assertSame('What this does.', $run['notes']);
+    }
+
+    /** The wrap the stand-in merges write is GitHub's: it turns a real description into its real merge commit. */
+    public function testGitHubsWrapIsTheWrapOfARealMerge(): void
+    {
+        [$description, $message] = $this->realMerge();
+
+        $this->assertSame(
+            rtrim(substr($message, strpos($message, "\n\n") + 2)),
+            rtrim(self::wrapped($description))
+        );
+    }
+
+    /**
+     * A merge is read through its pull request: GitHub wrapped the merge
+     * commit's copy of the description, nested bullets and all, and the
+     * release's notes are the description as it was written.
+     */
+    public function testAMergeIsReadFromItsPullRequestsDescription(): void
+    {
+        [$description, $message] = $this->realMerge();
+        $this->history(['Start', 'tag v0.3.0', 'branch docs', 'Write the migration guide', 'switch main', ['pull' => 'docs', 'number' => 4, 'description' => $description, 'message' => $message]]);
+        $notes = rtrim(substr(rtrim($description), 0, strrpos(rtrim($description), "\n")));
+
+        $run = $this->versionOf();
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame('0.3.1', $run['outputs']['version'], $run['output']);
+        $this->assertSame($notes, $run['notes']);
+        $this->assertStringContainsString("HEAD's markers and notes are pull request #4's description", $run['output']);
+        $this->assertSame(['api --paginate repos/langsys/langsys-php-laravel/commits/' . $this->rev('HEAD') . '/pulls'], $run['gh']);
+
+        // The control: a reader of the merge commit's body as it is gives
+        // the wrapped notes.
+        $mutant = $this->mutant("    [ -n \"\$(printf '%s\\n' \"\$commit_body\" | directive_lines)\" ] || return 0\n", "    return 0\n");
+        $run = $this->versionOf($mutant);
+        $this->assertSame('0.3.1', $run['outputs']['version'], $run['output']);
+        $this->assertNotSame($notes, $run['notes']);
+    }
+
+    /**
+     * A description with a line of 200 columns, a nested bullet longer than
+     * 72 and a sentence that ends naming [bump:none]: GitHub's wrap leaves
+     * the marker alone on a line of the merge commit, where it never counts.
+     * The merge releases a patch with the description as written, as its dry
+     * run said.
+     */
+    public function testAMarkerTheWrapLeavesAloneOnALineIsNotRead(): void
+    {
+        $sentence = 'To merge without releasing, a pull request ends its description with [bump:none]';
+        $notes = "Notes on this release.\n\n"
+            . substr(str_repeat('A long line of notes that GitHub breaks at its spaces. ', 4), 0, 200) . "\n\n"
+            . "- A change:\n  - a nested bullet whose text runs on past the seventy-two columns GitHub wraps at\n\n"
+            . $sentence;
+        $description = "$notes\n\n[deploy_summary]";
+        $this->assertContains('[bump:none]', explode("\n", self::wrapped($description)), 'The wrap leaves the marker alone on a line.');
+
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', 'merge topic']);
+        $run = $this->versionOf(null, ['pull_request' => ['body' => $description]]);
+        $this->assertSame('1.2.4', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame($notes, $run['notes']);
+
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => $description]]);
+        $run = $this->versionOf();
+        $this->assertSame('1.2.4', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame($notes, $run['notes']);
+
+        // The control: a reader of the merge commit's body as it is reads
+        // the marker and releases nothing.
+        $run = $this->versionOf($this->mutant("    [ -n \"\$(printf '%s\\n' \"\$commit_body\" | directive_lines)\" ] || return 0\n", "    return 0\n"));
+        $this->assertSame('', $run['outputs']['version'] ?? null, $run['output']);
+    }
+
+    /** An earlier merge is read through its pull request too, when HEAD names no version. */
+    public function testAnEarlierMergesWrappedMarkerIsNotRead(): void
+    {
+        $description = 'To break the API, a pull request ends its description with the marker [bump:major]';
+        $this->assertContains('[bump:major]', explode("\n", self::wrapped($description)));
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => $description], 'Fix']);
+
+        $this->assertReleases('1.2.4');
+        $run = $this->versionOf($this->mutant("    [ -n \"\$(printf '%s\\n' \"\$commit_body\" | directive_lines)\" ] || return 0\n", "    return 0\n"));
+        $this->assertSame('2.0.0', $run['outputs']['version'] ?? null, 'The control read the wrapped marker.');
+    }
+
+    /**
+     * A description edited after the merge is not the text that was merged,
+     * and the merge commit holds that text wrapped. On HEAD, which states the
+     * release's intent, the run fails before anything is published; an
+     * earlier merge, whose markers only suggest a bump, is read from its
+     * merge commit.
+     */
+    public function testADescriptionEditedAfterTheMerge(): void
+    {
+        $merged = "Adds a feature.\n\n[bump:minor]";
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => $merged, 'listed' => "Adds a big feature.\n\n[bump:minor]"]]);
+        $run = $this->versionOf();
+        $this->assertSame(1, $run['exit'], $run['output']);
+        $this->assertStringContainsString("::error::HEAD's text is pull request #7's description, edited after the merge, and the merge commit holds it wrapped", $run['output']);
+        $this->assertSame([], $run['outputs']);
+
+        // The control: a reader that takes the description without comparing
+        // it with the merge commit releases.
+        $run = $this->versionOf($this->mutant(
+            "if [ \"\$(printf '%s' \"\$description\" | tr -d ' \\t\\r\\n')\" = \"\$(printf '%s' \"\$commit_body\" | tr -d ' \\t\\r\\n')\" ]; then",
+            'if true; then'
+        ));
+        $this->assertSame(0, $run['exit'], $run['output']);
+
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => $merged, 'listed' => "Adds a feature.\n\n[bump:major]"], 'Fix']);
+        $run = $this->versionOf();
+        $this->assertSame('1.3.0', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertStringContainsString("The markers of {$this->rev('HEAD~1')} are its message, since pull request #7's description, edited after the merge", $run['output']);
+    }
+
+    /**
+     * A description whose whitespace was edited after the merge still equals
+     * the merge commit, and is read: a marker of a sentence that now stands
+     * on a line of its own is a line the merge commit lacks, so it does not
+     * count, and the notes are the description.
+     */
+    public function testADescriptionEditedInWhitespaceMakesNoMarker(): void
+    {
+        $listed = "A breaking change says\n[bump:major]\nin its description.\n\n[deploy_summary]";
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => "A breaking change says [bump:major] in its description.\n\n[deploy_summary]", 'listed' => $listed]]);
+        $run = $this->versionOf();
+
+        $this->assertSame('1.2.4', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame("A breaking change says\n[bump:major]\nin its description.", $run['notes']);
+    }
+
+    /**
+     * A commit no pull request merged, a direct push among them, and a
+     * commit on a pull request's branch, which GitHub lists with a pull
+     * request whose merge commit is another, are read as their messages.
+     */
+    public function testACommitNoPullRequestMergedIsReadAsItsMessage(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', "Add a feature\n\n[bump:minor]"]);
+        $run = $this->versionOf();
+        $this->assertSame('1.3.0', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame(['api --paginate repos/langsys/langsys-php-laravel/commits/' . $this->rev('HEAD') . '/pulls'], $run['gh']);
+
+        // Its pull request's description equals the branch commit's body,
+        // without the line of markers: read as the commit's, it would make
+        // the marker a sentence's.
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', "Rework the API\n\nBreaks the API\n[bump:major]", 'switch main', ['pull' => 'topic', 'description' => 'Breaks the API [bump:major]']]);
+        $this->pulls($this->rev('topic'), [['number' => 7, 'merge_commit_sha' => $this->rev('HEAD'), 'merged_at' => '2026-12-11T12:00:00Z', 'body' => 'Breaks the API [bump:major]']]);
+        $run = $this->versionOf();
+        $this->assertSame('2.0.0', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame(['api --paginate repos/langsys/langsys-php-laravel/commits/' . $this->rev('topic') . '/pulls'], $run['gh']);
+    }
+
+    /** A lookup GitHub answers with an error, not with no pull request, fails the run before anything is published. */
+    public function testALookupThatFailsFailsTheRun(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', "Add a feature\n\n[bump:minor]"]);
+        $this->pulls($this->rev('HEAD'), 'error');
+        $run = $this->versionOf();
+        $this->assertSame(1, $run['exit'], $run['output']);
+        $this->assertStringContainsString('::error::GitHub could not be asked which pull request merged HEAD', $run['output']);
+        $this->assertSame([], $run['outputs']);
+
+        $this->history(['Start', 'tag v1.2.3', "Add a feature\n\n[bump:minor]", 'Fix']);
+        $this->pulls($this->rev('HEAD~1'), 'error');
+        $run = $this->versionOf();
+        $this->assertSame(1, $run['exit'], $run['output']);
+        $this->assertStringContainsString('::error::GitHub could not be asked which pull request merged ' . $this->rev('HEAD~1'), $run['output']);
+        $this->assertSame([], $run['outputs']);
+    }
+
+    /**
+     * Only a commit whose body holds a directive line is looked up. A
+     * subject is read as it is, since GitHub never wraps it: a direct push of
+     * `git commit -m "[bump:minor]"` bumps the minor version, and one of
+     * `[bump:none]` releases nothing.
+     */
+    public function testACommitWithoutADirectiveLineInItsBodyIsNeverLookedUp(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', 'Fix one', '[bump:minor]', "Fix two\n\nWhat it fixes."]);
+        $run = $this->versionOf();
+        $this->assertSame('1.3.0', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame([], $run['gh']);
+
+        $this->history(['Start', 'tag v1.2.3', '[bump:none]']);
+        $run = $this->versionOf();
+        $this->assertSame(0, $run['exit'], $run['output']);
+        $this->assertSame('', $run['outputs']['version'], $run['output']);
+        $this->assertSame([], $run['gh']);
+    }
+
+    /**
+     * A line of markers longer than 72 characters would reach the merge
+     * commit broken in two, and the release would never read it, so the dry
+     * run fails. GitHub drops a wrapped line's indentation, so only the
+     * markers count.
+     */
+    public function testALineOfMarkersGitHubsWrapWouldBreakFailsTheDryRun(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', 'merge topic']);
+        $long = '[version:2.0.0]   [deploy_summary] [skip notification] [notify] [skip changelog]';
+        $this->assertSame(80, strlen($long));
+
+        $run = $this->versionOf(null, ['pull_request' => ['body' => "Notes.\n\n$long"]]);
+        $this->assertSame(1, $run['exit'], $run['output']);
+        $this->assertStringContainsString("::error::The line of markers \"$long\" is longer than 72 characters", $run['output']);
+
+        $fits = '[version:2.0.0] [deploy_summary] [skip notification] [skip changelog]';
+        foreach ([$fits, "     $fits  "] as $line) {
+            $run = $this->versionOf(null, ['pull_request' => ['body' => "Notes.\n\n$line"]]);
+            $this->assertSame('2.0.0', $run['outputs']['version'] ?? null, $run['output']);
+        }
+    }
+
+    /** Every directive line counts, one inside a fenced code block too, as the deploy script reads it. */
+    public function testAMarkerInAFencedCodeBlockCounts(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', "Show the markers\n\n```\n[bump:minor]\n```"]);
+
+        $this->assertReleases('1.3.0');
+    }
+
+    /** A description written in a browser ends its lines in CRLF, which its merge commit does not hold. */
+    public function testAPullRequestsDescriptionWithCrlfLineEnds(): void
+    {
+        $this->history(['Start', 'tag v1.2.3', 'branch topic', 'Add a feature', 'switch main', ['pull' => 'topic', 'description' => "The description.\r\n\r\n- One change\r\n\r\n[bump:minor] [deploy_summary]\r\n"]]);
+        $run = $this->versionOf();
+
+        $this->assertSame('1.3.0', $run['outputs']['version'] ?? null, $run['output']);
+        $this->assertSame("The description.\n\n- One change", $run['notes']);
+        $this->assertStringContainsString("pull request #7's description", $run['output']);
     }
 
     // ------------------------------------------------------------------
@@ -460,20 +744,27 @@ class ReleaseVersionTest extends TestCase
      * `branch <name>` (made and checked out), `switch <name>`, `merge <name>`
      * (a merge commit), `checkout <commit>` (HEAD detached there, as a run of
      * an older merge checks it out), `with <path> <message>` (a commit adding
-     * that file), or `add-workflow <message>` (a commit adding release on
-     * merge). The first commit holds release on merge unless a later step
-     * adds it.
+     * that file), `add-workflow <message>` (a commit adding release on
+     * merge), or a pull request's merge, given as an array (pullRequest()).
+     * The first commit holds release on merge unless a later step adds it.
      */
     private function history(array $steps): void
     {
         ScriptRun::removeTree($this->dir . '/repo');
         $this->repo = $this->dir . '/repo';
         mkdir($this->repo . '/.github/workflows', 0777, true);
+        foreach (glob($this->dir . '/{pulls,releases}/*', GLOB_BRACE) as $file) {
+            unlink($file);
+        }
         $this->git('init -q -b main');
-        $adds = (bool) preg_grep('/^add-workflow /', $steps);
+        $adds = (bool) preg_grep('/^add-workflow /', array_filter($steps, 'is_string'));
         $first = true;
 
         foreach ($steps as $step) {
+            if (is_array($step)) {
+                $this->pullRequest($step);
+                continue;
+            }
             if (preg_match('/^(tag|branch|switch|merge|checkout) (\S+)$/', $step, $m)) {
                 switch ($m[1]) {
                     case 'checkout':
@@ -512,6 +803,84 @@ class ReleaseVersionTest extends TestCase
         }
     }
 
+    /**
+     * Merge a branch as GitHub merges a pull request with PR_TITLE and
+     * PR_BODY: the title and (#N) as the subject, and the description
+     * wrapped at 72 columns as the body, unless a `message` is given. GitHub
+     * then lists the pull request as merged by that commit, with its
+     * description as it stands: `listed`, when it was edited after the merge.
+     *
+     * @param array{pull: string, description: string, number?: int, listed?: string, message?: string} $step
+     */
+    private function pullRequest(array $step): void
+    {
+        $number = $step['number'] ?? 7;
+        file_put_contents($this->dir . '/message', $step['message'] ?? "Add a feature (#$number)\n\n" . self::wrapped($step['description']));
+        $this->git('merge -q --no-ff --cleanup=verbatim -F ' . escapeshellarg($this->dir . '/message') . ' ' . escapeshellarg($step['pull']));
+        $sha = $this->rev('HEAD');
+        $this->pulls($sha, [[
+            'number' => $number,
+            'merge_commit_sha' => $sha,
+            'merged_at' => '2026-12-11T12:00:00Z',
+            'body' => $step['listed'] ?? $step['description'],
+        ]]);
+    }
+
+    /**
+     * A pull request's description as GitHub writes it into the merge commit:
+     * every line longer than 72 columns loses its indentation and breaks at
+     * its spaces. testGitHubsWrapIsTheWrapOfARealMerge holds it to a real one.
+     */
+    private static function wrapped(string $description): string
+    {
+        return implode("\n", array_map(function (string $line) {
+            return mb_strlen($line) > 72 ? wordwrap(ltrim($line), 72, "\n", false) : $line;
+        }, explode("\n", str_replace("\r", '', $description))));
+    }
+
+    /** What GitHub lists as a commit's pull requests: an array of them, or 'error' for a lookup that fails. */
+    private function pulls(string $sha, $listed): void
+    {
+        if ($listed === 'error') {
+            touch($this->dir . "/pulls/$sha.error");
+        } else {
+            file_put_contents($this->dir . "/pulls/$sha.json", json_encode($listed));
+        }
+    }
+
+    private function rev(string $rev): string
+    {
+        exec('git -C ' . escapeshellarg($this->repo) . ' rev-parse ' . escapeshellarg($rev) . ' 2>&1', $out, $status);
+        $this->assertSame(0, $status, implode("\n", $out));
+
+        return $out[0];
+    }
+
+    /**
+     * langsys-js-vue's pull request #4, merged on GitHub: its description, and
+     * the merge commit GitHub wrote from it.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function realMerge(): array
+    {
+        $dir = dirname(__DIR__) . '/Fixtures/github-merge/';
+
+        return [file_get_contents($dir . 'langsys-js-vue-4-description.md'), file_get_contents($dir . 'langsys-js-vue-4-merge-message.txt')];
+    }
+
+    /** The scripts with one change to release-markers.sh, for a control. */
+    private function mutant(string $find, string $replace): string
+    {
+        $markers = file_get_contents(ScriptRun::root() . '/.github/scripts/release-markers.sh');
+        $this->assertSame(1, substr_count($markers, $find), $find);
+        @mkdir($this->dir . '/mutant');
+        file_put_contents($this->dir . '/mutant/release-markers.sh', str_replace($find, $replace, $markers));
+        copy(ScriptRun::root() . '/.github/scripts/release-version.sh', $this->dir . '/mutant/release-version.sh');
+
+        return $this->dir . '/mutant/release-version.sh';
+    }
+
     private function addFile(string $path): void
     {
         @mkdir(dirname($this->repo . '/' . $path), 0777, true);
@@ -542,17 +911,19 @@ class ReleaseVersionTest extends TestCase
      * Run the script in the repository, as the release job does, or as the
      * pull request's dry run does when given the event.
      *
-     * @return array{exit: int, output: string, outputs: array<string, string>, notes: string}
+     * @return array{exit: int, output: string, outputs: array<string, string>, notes: string, gh: string[]}
      */
     private function versionOf(?string $script = null, ?array $event = null): array
     {
         @unlink($this->dir . '/outputs');
         @unlink($this->dir . '/notes');
+        @unlink($this->dir . '/gh.log');
         $env = [
-            'PATH' => getenv('PATH'),
+            'PATH' => $this->dir . '/bin:' . getenv('PATH'),
             'HOME' => $this->dir . '/home',
             'NOTES_FILE' => $this->dir . '/notes',
             'GITHUB_OUTPUT' => $this->dir . '/outputs',
+            'GITHUB_REPOSITORY' => 'langsys/langsys-php-laravel',
         ];
         if ($event !== null) {
             file_put_contents($this->dir . '/event.json', json_encode($event));
@@ -569,8 +940,9 @@ class ReleaseVersionTest extends TestCase
             }
         }
         $notes = is_file($this->dir . '/notes') ? rtrim(file_get_contents($this->dir . '/notes'), "\n") : '';
+        $gh = is_file($this->dir . '/gh.log') ? file($this->dir . '/gh.log', FILE_IGNORE_NEW_LINES) : [];
 
-        return $run + ['outputs' => $outputs, 'notes' => $notes];
+        return $run + ['outputs' => $outputs, 'notes' => $notes, 'gh' => $gh];
     }
 
     private function assertReleases(string $version, ?string $script = null, string $case = ''): void

@@ -12,8 +12,10 @@
 #                    when HEAD already carries its tag) and notify
 #   DRY_RUN          "true" on a pull request: HEAD is the merge GitHub built
 #                    for it, and the pull request's description, read from
-#                    the event file, is read as the merge's body
+#                    the event file, is read as the merge's text
 #   GITHUB_EVENT_PATH  the pull request's event file, for a dry run
+#   GITHUB_REPOSITORY, GH_TOKEN  to ask GitHub which pull request merged a
+#                    commit, and whether a re-run's tag has its release
 #   RELEASE_ON_MERGE   a file only release on merge has, read at the last
 #                    version's commit (.github/scripts/release-version.sh)
 #
@@ -49,20 +51,36 @@ releases_nothing() {
     exit 0
 }
 
-# HEAD's message. A pull request's merge is not made yet: GitHub merges with
-# the description as the body, so the dry run reads the description from the
-# event file as that body, never through an expression.
+[ -n "${GITHUB_REPOSITORY:-}" ] || fail "GITHUB_REPOSITORY is not set"
+
+# HEAD's text (release-markers.sh). A pull request's merge is not made yet,
+# so the dry run reads the description from the event file, never through an
+# expression, as the merge's text, which is what the release reads of the
+# merge as long as the description is not edited after it. The merge's
+# subject will be the title followed by (#N), never a line of only markers.
+# A directive line GitHub's wrap would split, one longer than 72 characters
+# once its indentation is dropped, would reach the merge as two lines the
+# description lacks, and the release would never read it.
 if [ "$DRY_RUN" = "true" ]; then
     [ -n "${GITHUB_EVENT_PATH:-}" ] || fail "GITHUB_EVENT_PATH is not set"
-    head_body=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH") \
+    head_text=$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH") \
         || fail "The pull request's description could not be read"
-    head_message="Merge pull request"$'\n\n'"$head_body"
+    head_text=${head_text//$'\r'/}
+    head_body=$head_text
+    head_directives=$(printf '%s\n' "$head_text" | directive_lines)
+    long=$(printf '%s\n' "$head_directives" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | awk 'length($0) > 72' | head -1)
+    [ -z "$long" ] || fail "The line of markers \"$long\" is longer than 72 characters, so GitHub's merge commit would hold it broken across lines and the release would never read it: put its markers on two lines"
 else
-    head_message=$(git log -1 --format=%B "$head")
-    head_body=$(git log -1 --format=%b "$head")
+    read_commit "$head" fail
+    case $? in
+        1) fail "GitHub could not be asked which pull request merged HEAD, so its markers cannot be read: re-run once it answers" ;;
+        2) fail "HEAD's text is $commit_source, and the merge commit holds it wrapped, so neither is the text as it was merged: put the description back as it was merged, then re-run" ;;
+    esac
+    [ "$commit_source" = "its message" ] || echo "HEAD's markers and notes are $commit_source"
+    head_text=$commit_text
+    head_body=$commit_body
+    head_directives=$(commit_directives)
 fi
-head_body=${head_body//$'\r'/}
-head_directives=$(printf '%s\n' "$head_message" | directive_lines)
 
 # A marker on a directive line read for the version that is none of the
 # version markers fails the run, where the deploy would release a patch, and
@@ -105,6 +123,21 @@ if [ -n "$own" ]; then
     rerun=true
     base=$(last_before "$head")
     echo "HEAD already carries v$version: its run releases v$version again"
+
+    # On Packagist the tags are the versions. A run releases only versions
+    # above every tag, so a tag below the highest was pushed by hand, and its
+    # re-run never publishes it: a GitHub release made now would be marked
+    # the latest, above the highest version's.
+    last=$(git tag | version_tags | highest)
+    if above "$last" "$version"; then
+        if ! err=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" 2>&1 > /dev/null); then
+            case "$err" in
+                *"HTTP 404"*) ;;
+                *) fail "Whether v$version has its GitHub release could not be read: re-run once GitHub answers" ;;
+            esac
+            fail "v$version is below v$last, the highest version, and has no GitHub release: one made now would be marked the latest, so none is made"
+        fi
+    fi
 else
     # The last version: the highest vX.Y.Z tag in the repository. On
     # Packagist the tags are the versions, so a new one exceeds every version
@@ -118,12 +151,21 @@ else
 
     # The markers read for the version: HEAD's, or when HEAD holds none,
     # those of every commit since the last version, [bump:none] taken out,
-    # since only HEAD withholds a release.
+    # since only HEAD withholds a release. HEAD's add none then; in a dry run
+    # HEAD is the merge GitHub built, whose markers are the description's.
     check_markers "$head_directives"
     head_marker=$(printf '%s\n' "$head_directives" | bump_marker)
     marker=$head_marker
     if [ -z "$marker" ]; then
-        range_directives=$(git log --format=%B "$range" | directive_lines | sed 's/\[bump:none\]//g')
+        range_directives=""
+        for commit in $(git rev-list "$range"); do
+            [ "$commit" != "$head" ] || continue
+            read_commit "$commit" body \
+                || fail "GitHub could not be asked which pull request merged $commit, so its markers cannot be read: re-run once it answers"
+            [ "$commit_source" = "its message" ] || echo "The markers of $commit are $commit_source"
+            range_directives="$range_directives$(commit_directives)"$'\n'
+        done
+        range_directives=$(printf '%s' "$range_directives" | sed 's/\[bump:none\]//g')
         check_markers "$range_directives"
         marker=$(printf '%s\n' "$range_directives" | bump_marker)
     fi
@@ -173,12 +215,13 @@ else
     base=$last
 fi
 
-# The summary: with [deploy_summary] on a directive line of HEAD, HEAD's body
-# without its directive lines, which is the pull request's description;
-# otherwise, or when that leaves nothing, the subjects of the commits since
-# the last version, newest first, merge commits left out, and with them
-# release and marker subjects and every commit with [skip changelog] on a
-# directive line.
+# The summary: with [deploy_summary] on a directive line of HEAD, HEAD's text
+# without its directive lines, which for a merge is the pull request's
+# description as it was written; otherwise, or when that leaves nothing, the
+# subjects of the commits since the last version, newest first, merge commits
+# left out, and with them release and marker subjects and every commit with
+# [skip changelog] on a directive line. No commit listed is a merge, so none
+# is a pull request's merge commit, and its whole message is what is read.
 list_subjects() {
     local listed=0 commit subject
     while [ "$listed" -lt 15 ] && read -r commit; do
@@ -195,7 +238,7 @@ list_subjects() {
 
 summary=""
 if printf '%s\n' "$head_directives" | grep -qF '[deploy_summary]'; then
-    summary=$(printf '%s\n' "$head_body" | grep -vE '^[[:space:]]*(\[[^][]+\][[:space:]]*)+$' | awk '
+    summary=$(held_lines "$head_text" "$head_body" others | awk '
         { line[NR] = $0 }
         END {
             first = 1; while (first <= NR && line[first] ~ /^[[:space:]]*$/) first++
